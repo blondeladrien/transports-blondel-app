@@ -1306,7 +1306,9 @@
             <div class="field" style="margin:0;"><label>Date de dépôt de la DSN</label><input type="date" id="dsn-date"></div>
             <div class="field" style="margin:0; flex:1; min-width:220px;"><label>Note (n° de dépôt, remarque...)</label><input type="text" id="dsn-note" placeholder="ex. prélevé le 15/04"></div>
             <button class="btn" id="dsn-enregistrer">Enregistrer</button>
+            <button class="btn-delete-row reserve-moderateur" id="dsn-supprimer" style="width:auto; padding:0 14px; height:36px;" title="Supprimer la DSN de ce mois">🗑 Supprimer la DSN de ce mois</button>
           </div>
+          <div style="font-size:12px; color:var(--text-dim); padding:0 18px 14px;">La DSN est enregistrée pour le mois affiché en haut de la page. Si vous l'avez saisie sur le mauvais mois, supprimez-la ici, puis choisissez le bon mois et saisissez-la à nouveau.</div>
         </div>
       </div>
 
@@ -6166,6 +6168,20 @@
   }
   document.getElementById('dsn-montant').addEventListener('input', recalculerTotauxSalaires);
   ['sal-mois', 'sal-annee'].forEach(id => document.getElementById(id).addEventListener('change', chargerSalaires));
+
+  document.getElementById('dsn-supprimer').addEventListener('click', () => {
+    const mois = moisSalairesISO();
+    const libelle = `${NOMS_MOIS_LONGS[parseInt(mois.slice(5), 10) - 1]} ${mois.slice(0, 4)}`;
+    showConfirm(`Supprimer la DSN de ${libelle} ? Elle ne comptera plus dans le coût du mois ni dans le compte de résultat.`, async () => {
+      const rep = await appelApi(`/gestion/dsn/${mois}`, { method: 'DELETE' });
+      if (rep !== null) {
+        document.getElementById('dsn-montant').value = '';
+        document.getElementById('dsn-date').value = '';
+        document.getElementById('dsn-note').value = '';
+        recalculerTotauxSalaires();
+      }
+    });
+  });
 
   document.getElementById('dsn-enregistrer').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
