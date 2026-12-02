@@ -156,6 +156,7 @@
   body.mode-comptable .btn-delete-row, body.mode-comptable .btn-change-fixe, body.mode-comptable .btn-edit-fixe,
   body.mode-comptable #fixe-ajouter, body.mode-comptable #g-ajouter-charge, body.mode-comptable #g-ajouter-produit,
   body.mode-comptable #dsn-enregistrer, body.mode-comptable .reserve-moderateur, body.mode-comptable #btn-add-tracteur, body.mode-comptable #btn-add-remorque{display:none !important;}
+  body.mode-comptable #view-g-essieu input, body.mode-comptable #view-g-essieu select{pointer-events:none; background:transparent; border-color:transparent;}
   body.mode-comptable .km-cell, body.mode-comptable #view-vehicules td, body.mode-comptable #view-cloture td, body.mode-comptable #view-ticpe td{pointer-events:none;}
   body.mode-comptable .sal-net, body.mode-comptable #dsn-montant, body.mode-comptable #dsn-date, body.mode-comptable #dsn-note{pointer-events:none; background:transparent; border-color:transparent;}
   .table-compta tr.ligne-pointee td{background:rgba(92,138,221,0.16);}
@@ -545,6 +546,10 @@
       <button class="nav-item" data-view="g-totalprod" data-espace="gestion" style="display:none;">
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h14"/><path d="M3 5h.01M3 12h.01M3 19h.01"/></svg></span>
         Total des produits
+      </button>
+      <button class="nav-item" data-view="g-essieu" data-espace="gestion" style="display:none;">
+        <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><circle cx="7" cy="17" r="2.6"/><circle cx="17" cy="17" r="2.6"/><path d="M3 17V9h11v8M14 12h4l3 3v2"/></svg></span>
+        Taxe à l'essieu
       </button>
       <button class="nav-item reserve-moderateur" data-view="g-comptable" data-espace="gestion" style="display:none;">
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg></span>
@@ -1329,6 +1334,29 @@
             </table>
           </div>
           <div class="placeholder" id="fixe-vide" style="display:none;">Aucune charge fixe enregistrée.</div>
+        </div>
+      </div>
+
+      <div class="view" id="view-g-essieu">
+        <div class="panel" style="margin-bottom:20px;">
+          <div class="panel-head">
+            <h2>Taxe à l'essieu</h2>
+            <select id="essieu-annee" style="width:auto;"></select>
+          </div>
+          <div style="font-size:12.5px; color:var(--text-dim); padding:0 18px 12px; line-height:1.6;">
+            Officiellement « taxe annuelle sur les véhicules lourds de transport de marchandises ». Elle se déclare <b>en janvier, pour l'année civile écoulée</b>, en annexe de la déclaration de TVA. Pour chaque véhicule, le comptable a besoin des informations ci-dessous : elles figurent sur la carte grise (PTAC/PTRA, nombre d'essieux, dates) et sur la fiche technique (suspension). Chaque champ s'enregistre dès que vous le modifiez. Les caractéristiques saisies une année sont reprises automatiquement l'année suivante : il suffit de les vérifier et d'ajuster la période d'utilisation. Le montant se calcule avec le barème de l'année, que le comptable applique.
+          </div>
+          <div class="conso-summary" id="essieu-kpis"></div>
+        </div>
+        <div class="panel">
+          <div style="overflow-x:auto;">
+            <table class="table-compta" id="essieu-table" style="min-width:1250px;">
+              <thead><tr><th>Véhicule</th><th>1ʳᵉ mise en circulation</th><th>1ʳᵉ immat. en France</th><th>Mode d'utilisation</th><th class="num">PTAC / PTRA (t)</th><th class="num">Essieux</th><th>Suspension pneumatique</th><th>Début d'utilisation</th><th>Fin d'utilisation</th><th class="num">Jours</th><th>Exonéré</th><th>Remarque pour le comptable</th><th>État</th></tr></thead>
+              <tbody id="essieu-tbody"></tbody>
+            </table>
+          </div>
+          <div class="placeholder" id="essieu-vide" style="display:none;">Aucun véhicule : ajoutez-en dans l'onglet Véhicules de l'espace Transport.</div>
+          <div style="font-size:12px; color:var(--text-dim); padding:12px 18px;">Période d'utilisation : du 1ᵉʳ janvier au 31 décembre par défaut. Renseignez le début si le véhicule a été acheté en cours d'année, et la fin s'il a été vendu. Le PTAC est celui de la carte grise (PTRA pour un tracteur attelé à une semi-remorque).</div>
         </div>
       </div>
 
@@ -3130,6 +3158,7 @@
     'g-resultat': 'Gestion — Compte de résultat',
     'g-salaires': 'Gestion — Salaires et DSN',
     'g-fixes': 'Gestion — Charges fixes',
+    'g-essieu': "Gestion — Taxe à l'essieu",
     'g-variables': 'Gestion — Charges variables',
     'g-total': 'Gestion — Total des charges',
     'g-comptable': 'Gestion — Accès comptable',
@@ -3161,6 +3190,7 @@
       if (key === 'g-totalprod') chargerTotalProduits();
       if (key === 'g-salaires') chargerSalaires();
       if (key === 'g-fixes') chargerChargesFixes();
+      if (key === 'g-essieu') chargerTaxeEssieu();
       if (key === 'clients') chargerClientsReels();
       if (key === 'dashboard') { chargerTableauDeBord(); chargerCloturesDuJour(); rafraichirAlertes(); }
       if (key === 'historique') chargerHistoriqueReel();
@@ -7113,7 +7143,7 @@
     });
     document.querySelector('.brand-sub').textContent = 'Espace comptable — Transports A.Blondel';
     chargerDonneesInitiales();
-    document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('.sal-net, #dsn-montant, #dsn-date, #dsn-note')) e.target.blur(); });
+    document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('.sal-net, #dsn-montant, #dsn-date, #dsn-note, #view-g-essieu input, #view-g-essieu select')) e.target.blur(); });
     document.getElementById('btn-deconnexion-comptable').addEventListener('click', () => {
       try { sessionStorage.removeItem('jeton_comptable'); } catch (e) { /* rien */ }
       window.location.href = 'comptable.html';
@@ -7223,6 +7253,82 @@
     const rep = await appelApi('/sauvegardes', { method: 'POST', body: JSON.stringify({}) });
     if (rep) chargerSauvegardes();
   });
+
+
+  // ============================================================
+  // GESTION : TAXE À L'ESSIEU (fiche par véhicule, lue par le comptable)
+  // ============================================================
+  let essieuDonnees = [];
+  (function initAnneesEssieu() {
+    const an = new Date().getFullYear();
+    document.getElementById('essieu-annee').innerHTML = [an, an - 1, an - 2, an - 3].map(a => `<option value="${a}">Année ${a}</option>`).join('');
+  })();
+  const essieuComplet = (v) => !!v.exonere || !!(v.date_premiere_circulation && v.date_premiere_immat_france && v.mode_utilisation && v.nb_essieux && v.ptac_tonnes && v.suspension_pneumatique != null);
+  function essieuJours(v, annee) {
+    if (v.exonere) return null;
+    const debutAn = Date.UTC(annee, 0, 1), finAn = Date.UTC(annee, 11, 31);
+    const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+    const debut = v.date_debut ? Math.max(parse(v.date_debut), debutAn) : debutAn;
+    const fin = v.date_fin ? Math.min(parse(v.date_fin), finAn) : finAn;
+    return fin < debut ? 0 : Math.round((fin - debut) / 86400000) + 1;
+  }
+  function majResumeEssieu() {
+    const annee = parseInt(document.getElementById('essieu-annee').value, 10);
+    const exo = essieuDonnees.filter(v => v.exonere).length;
+    const completes = essieuDonnees.filter(v => !v.exonere && essieuComplet(v)).length;
+    const aCompleter = essieuDonnees.filter(v => !essieuComplet(v)).length;
+    document.getElementById('essieu-kpis').innerHTML =
+      `<div class="conso-card"><div class="stat-label">Véhicules</div><div class="stat-value">${essieuDonnees.length}</div><div style="font-size:12px; color:var(--text-dim); margin-top:4px;">dont ${exo} exonéré(s)</div></div>` +
+      `<div class="conso-card"><div class="stat-label">Fiches complètes</div><div class="stat-value">${completes}</div></div>` +
+      `<div class="conso-card"><div class="stat-label">À compléter</div><div class="stat-value" style="${aCompleter ? 'color:var(--warn,#e0a030);' : ''}">${aCompleter}</div></div>`;
+    document.querySelectorAll('#essieu-tbody tr').forEach(tr => {
+      const v = essieuDonnees[parseInt(tr.dataset.idx, 10)];
+      const j = essieuJours(v, annee);
+      tr.querySelector('.essieu-jours').textContent = j == null ? '—' : j;
+      tr.querySelector('.essieu-etat').innerHTML = essieuComplet(v) ? '<span class="chip ok"><span class="chip-dot"></span> Complet</span>' : '<span class="chip warn"><span class="chip-dot"></span> À compléter</span>';
+    });
+  }
+  async function chargerTaxeEssieu() {
+    const annee = document.getElementById('essieu-annee').value;
+    const rep = await appelApi(`/gestion/taxe-essieu?annee=${annee}`);
+    if (!rep) return;
+    essieuDonnees = rep.vehicules;
+    document.getElementById('essieu-vide').style.display = essieuDonnees.length ? 'none' : 'block';
+    const inp = 'style="width:100%; min-width:120px;"';
+    const num = (v) => v == null ? '' : String(v).replace('.', ',');
+    document.getElementById('essieu-tbody').innerHTML = essieuDonnees.map((v, i) => `
+      <tr data-idx="${i}">
+        <td><b class="mono">${echapper(v.immatriculation)}</b><div style="font-size:12px; color:var(--text-dim);">${v.vehicule_type === 'tracteur' ? 'Tracteur' : 'Remorque'}${v.libelle ? ' · ' + echapper(v.libelle) : ''}</div>${v.herite ? '<div style="font-size:11px; color:var(--text-dim);">repris de l\'année précédente, à vérifier</div>' : ''}</td>
+        <td><input type="date" data-champ="date_premiere_circulation" value="${v.date_premiere_circulation || ''}"></td>
+        <td><input type="date" data-champ="date_premiere_immat_france" value="${v.date_premiere_immat_france || ''}"></td>
+        <td><select data-champ="mode_utilisation" ${inp}><option value="">—</option>${['Propriété', 'Location longue durée', 'Autre (voir remarque)'].map(m => `<option ${v.mode_utilisation === m ? 'selected' : ''}>${m}</option>`).join('')}</select></td>
+        <td class="num"><input type="text" inputmode="decimal" data-champ="ptac_tonnes" value="${num(v.ptac_tonnes)}" style="width:80px; text-align:right;"></td>
+        <td class="num"><input type="number" min="1" max="9" data-champ="nb_essieux" value="${v.nb_essieux == null ? '' : v.nb_essieux}" style="width:64px; text-align:right;"></td>
+        <td><select data-champ="suspension_pneumatique"><option value="">—</option><option value="1" ${v.suspension_pneumatique === 1 ? 'selected' : ''}>Oui</option><option value="0" ${v.suspension_pneumatique === 0 ? 'selected' : ''}>Non</option></select></td>
+        <td><input type="date" data-champ="date_debut" value="${v.date_debut || ''}"></td>
+        <td><input type="date" data-champ="date_fin" value="${v.date_fin || ''}"></td>
+        <td class="num mono essieu-jours"></td>
+        <td style="text-align:center;"><input type="checkbox" data-champ="exonere" ${v.exonere ? 'checked' : ''}></td>
+        <td><input type="text" data-champ="note" value="${echapper(v.note || '')}" placeholder="ex. vendu le 15/09, motif d'exonération..." style="width:100%; min-width:200px;"></td>
+        <td class="essieu-etat"></td>
+      </tr>`).join('');
+    majResumeEssieu();
+    document.querySelectorAll('#essieu-tbody tr').forEach(tr => {
+      const v = essieuDonnees[parseInt(tr.dataset.idx, 10)];
+      tr.querySelectorAll('[data-champ]').forEach(champ => champ.addEventListener('change', async () => {
+        const c = champ.dataset.champ;
+        if (c === 'exonere') v.exonere = champ.checked ? 1 : 0;
+        else if (c === 'ptac_tonnes') { const n = lireNombreSaisi(champ.value); v[c] = n == null || isNaN(n) ? null : n; champ.value = v[c] == null ? '' : String(v[c]).replace('.', ','); }
+        else if (c === 'nb_essieux') v[c] = champ.value === '' ? null : parseInt(champ.value, 10);
+        else if (c === 'suspension_pneumatique') v[c] = champ.value === '' ? null : parseInt(champ.value, 10);
+        else v[c] = champ.value || null;
+        majResumeEssieu();
+        const rep = await appelApi('/gestion/taxe-essieu', { method: 'PUT', body: JSON.stringify({ ...v, annee: parseInt(document.getElementById('essieu-annee').value, 10) }) });
+        if (rep) { champ.style.borderColor = 'var(--ok)'; setTimeout(() => { champ.style.borderColor = ''; }, 1200); }
+      }));
+    });
+  }
+  document.getElementById('essieu-annee').addEventListener('change', chargerTaxeEssieu);
 
 </script>
 
