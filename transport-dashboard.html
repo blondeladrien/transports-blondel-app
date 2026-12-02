@@ -156,7 +156,16 @@
   body.mode-comptable .btn-delete-row, body.mode-comptable .btn-change-fixe, body.mode-comptable .btn-edit-fixe,
   body.mode-comptable #fixe-ajouter, body.mode-comptable #g-ajouter-charge, body.mode-comptable #g-ajouter-produit,
   body.mode-comptable #dsn-enregistrer, body.mode-comptable .reserve-moderateur, body.mode-comptable #btn-add-tracteur, body.mode-comptable #btn-add-remorque{display:none !important;}
-  body.mode-comptable #view-g-essieu input, body.mode-comptable #view-g-essieu select{pointer-events:none; background:transparent; border-color:transparent;}
+  /* Taxe à l'essieu côté comptable : lecture seule, mais texte bien contrasté (pas l'aspect « grisé » d'un champ désactivé) */
+  body.mode-comptable #view-g-essieu input, body.mode-comptable #view-g-essieu select{pointer-events:none; background:transparent; border-color:transparent; color:#f2f5fa; -webkit-text-fill-color:#f2f5fa; opacity:1; font-size:14px; font-weight:500; -webkit-appearance:none; appearance:none; padding-left:0;}
+  body.mode-comptable #view-g-essieu input::-webkit-calendar-picker-indicator{display:none;}
+  body.mode-comptable #view-g-essieu input[type=date][value=""]{color:transparent; -webkit-text-fill-color:transparent;}
+  body.mode-comptable #view-g-essieu input[type=checkbox]{-webkit-appearance:auto; appearance:auto; accent-color:#7fb2ff;}
+  body.mode-comptable #view-g-essieu td, body.mode-comptable #view-g-essieu .mono{color:#f2f5fa;}
+  body.mode-comptable #view-g-essieu td div{color:#c3cbd8 !important;}
+  body.mode-comptable #view-g-essieu th{color:#c3cbd8;}
+  body.mode-comptable #view-g-essieu [style*="var(--text-dim)"], body.mode-comptable #view-g-essieu .stat-label{color:#c3cbd8 !important;}
+  body.mode-comptable #view-g-essieu input::placeholder{color:transparent;}
   body.mode-comptable .km-cell, body.mode-comptable #view-vehicules td, body.mode-comptable #view-cloture td, body.mode-comptable #view-ticpe td{pointer-events:none;}
   body.mode-comptable .sal-net, body.mode-comptable #dsn-montant, body.mode-comptable #dsn-date, body.mode-comptable #dsn-note{pointer-events:none; background:transparent; border-color:transparent;}
   .table-compta tr.ligne-pointee td{background:rgba(92,138,221,0.16);}
@@ -1344,7 +1353,7 @@
             <select id="essieu-annee" style="width:auto;"></select>
           </div>
           <div style="font-size:12.5px; color:var(--text-dim); padding:0 18px 12px; line-height:1.6;">
-            Officiellement « taxe annuelle sur les véhicules lourds de transport de marchandises ». Elle se déclare <b>en janvier, pour l'année civile écoulée</b>, en annexe de la déclaration de TVA. Pour chaque véhicule, le comptable a besoin des informations ci-dessous : elles figurent sur la carte grise (PTAC/PTRA, nombre d'essieux, dates) et sur la fiche technique (suspension). Chaque champ s'enregistre dès que vous le modifiez. Les caractéristiques saisies une année sont reprises automatiquement l'année suivante : il suffit de les vérifier et d'ajuster la période d'utilisation. Le montant se calcule avec le barème de l'année, que le comptable applique.
+            Officiellement « taxe annuelle sur les véhicules lourds de transport de marchandises ». Elle se déclare <b>en janvier, pour l'année civile écoulée</b>, en annexe de la déclaration de TVA. Pour chaque véhicule, le comptable a besoin des informations ci-dessous : elles figurent sur la carte grise (PTAC/PTRA, nombre d'essieux, dates) et sur la fiche technique (suspension). <span class="reserve-moderateur">Chaque champ s'enregistre dès que vous le modifiez. Les caractéristiques saisies une année sont reprises automatiquement l'année suivante : il suffit de les vérifier et d'ajuster la période d'utilisation. </span>Le montant se calcule avec le barème de l'année, que le comptable applique.
           </div>
           <div class="conso-summary" id="essieu-kpis"></div>
         </div>
