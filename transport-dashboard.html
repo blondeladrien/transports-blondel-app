@@ -156,6 +156,9 @@
   body.mode-comptable .btn-delete-row, body.mode-comptable .btn-change-fixe, body.mode-comptable .btn-edit-fixe,
   body.mode-comptable #fixe-ajouter, body.mode-comptable #g-ajouter-charge, body.mode-comptable #g-ajouter-produit,
   body.mode-comptable #dsn-enregistrer, body.mode-comptable .reserve-moderateur, body.mode-comptable #btn-add-tracteur, body.mode-comptable #btn-add-remorque{display:none !important;}
+  /* Taxe à l'essieu : champs assortis au thème sombre */
+  #view-g-essieu input, #view-g-essieu select{background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:5px 8px; font-family:inherit; font-size:13.5px; color-scheme:dark;}
+  #view-g-essieu input:focus, #view-g-essieu select:focus{outline:none; border-color:var(--accent,#5b8def);}
   /* Taxe à l'essieu côté comptable : lecture seule, mais texte bien contrasté (pas l'aspect « grisé » d'un champ désactivé) */
   body.mode-comptable #view-g-essieu input, body.mode-comptable #view-g-essieu select{pointer-events:none; background:transparent; border-color:transparent; color:#f2f5fa; -webkit-text-fill-color:#f2f5fa; opacity:1; font-size:14px; font-weight:500; -webkit-appearance:none; appearance:none; padding-left:0;}
   body.mode-comptable #view-g-essieu input::-webkit-calendar-picker-indicator{display:none;}
@@ -165,7 +168,7 @@
   body.mode-comptable #view-g-essieu td div{color:#c3cbd8 !important;}
   body.mode-comptable #view-g-essieu th{color:#c3cbd8;}
   body.mode-comptable #view-g-essieu [style*="var(--text-dim)"], body.mode-comptable #view-g-essieu .stat-label{color:#c3cbd8 !important;}
-  body.mode-comptable #view-g-essieu input::placeholder{color:transparent;}
+  body.mode-comptable #view-g-essieu input::placeholder{color:transparent; -webkit-text-fill-color:transparent;}
   body.mode-comptable .km-cell, body.mode-comptable #view-vehicules td, body.mode-comptable #view-cloture td, body.mode-comptable #view-ticpe td{pointer-events:none;}
   body.mode-comptable .sal-net, body.mode-comptable #dsn-montant, body.mode-comptable #dsn-date, body.mode-comptable #dsn-note{pointer-events:none; background:transparent; border-color:transparent;}
   .table-compta tr.ligne-pointee td{background:rgba(92,138,221,0.16);}
@@ -7308,14 +7311,14 @@
     document.getElementById('essieu-tbody').innerHTML = essieuDonnees.map((v, i) => `
       <tr data-idx="${i}">
         <td><b class="mono">${echapper(v.immatriculation)}</b><div style="font-size:12px; color:var(--text-dim);">${v.vehicule_type === 'tracteur' ? 'Tracteur' : 'Remorque'}${v.libelle ? ' · ' + echapper(v.libelle) : ''}</div>${v.herite ? '<div style="font-size:11px; color:var(--text-dim);">repris de l\'année précédente, à vérifier</div>' : ''}</td>
-        <td><input type="date" data-champ="date_premiere_circulation" value="${v.date_premiere_circulation || ''}"></td>
-        <td><input type="date" data-champ="date_premiere_immat_france" value="${v.date_premiere_immat_france || ''}"></td>
+        <td><input type="date" data-champ="date_premiere_circulation" min="1950-01-01" max="2100-12-31" value="${v.date_premiere_circulation || ''}"></td>
+        <td><input type="date" data-champ="date_premiere_immat_france" min="1950-01-01" max="2100-12-31" value="${v.date_premiere_immat_france || ''}"></td>
         <td><select data-champ="mode_utilisation" ${inp}><option value="">—</option>${['Propriété', 'Location longue durée', 'Autre (voir remarque)'].map(m => `<option ${v.mode_utilisation === m ? 'selected' : ''}>${m}</option>`).join('')}</select></td>
         <td class="num"><input type="text" inputmode="decimal" data-champ="ptac_tonnes" value="${num(v.ptac_tonnes)}" style="width:80px; text-align:right;"></td>
         <td class="num"><input type="number" min="1" max="9" data-champ="nb_essieux" value="${v.nb_essieux == null ? '' : v.nb_essieux}" style="width:64px; text-align:right;"></td>
         <td><select data-champ="suspension_pneumatique"><option value="">—</option><option value="1" ${v.suspension_pneumatique === 1 ? 'selected' : ''}>Oui</option><option value="0" ${v.suspension_pneumatique === 0 ? 'selected' : ''}>Non</option></select></td>
-        <td><input type="date" data-champ="date_debut" value="${v.date_debut || ''}"></td>
-        <td><input type="date" data-champ="date_fin" value="${v.date_fin || ''}"></td>
+        <td><input type="date" data-champ="date_debut" min="1950-01-01" max="2100-12-31" value="${v.date_debut || ''}"></td>
+        <td><input type="date" data-champ="date_fin" min="1950-01-01" max="2100-12-31" value="${v.date_fin || ''}"></td>
         <td class="num mono essieu-jours"></td>
         <td style="text-align:center;"><input type="checkbox" data-champ="exonere" ${v.exonere ? 'checked' : ''}></td>
         <td><input type="text" data-champ="note" value="${echapper(v.note || '')}" placeholder="ex. vendu le 15/09, motif d'exonération..." style="width:100%; min-width:200px;"></td>
