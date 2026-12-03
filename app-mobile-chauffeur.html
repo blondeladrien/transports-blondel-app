@@ -1469,23 +1469,16 @@
             compteActuel.dernierTracteurUtilise = document.getElementById('home-tracteur').textContent;
           }
 
-          // Vérification : on relit ce que le serveur a VRAIMENT enregistré, plutôt que de faire
-          // confiance au simple code 200. Ça détecte tout enregistrement silencieusement raté
-          // (par exemple si aucune journée ne correspondait à la date envoyée).
+          // Vérification : le serveur renvoie le kilométrage qu'il a VRAIMENT enregistré ; on le compare à ce
+          // qui a été saisi. (On ne le compare plus au kilométrage du véhicule, qui peut légitimement être
+          // différent — cela provoquait de faux « échec » alors que la clôture était bien enregistrée.)
           if (envoiKmReussi) {
             try {
-              const dateVerif = dateDemarrage;
-              const reponseVerif = await fetchAvecDelai(`${API_URL}/declarations/aujourdhui?date=${dateVerif}`, { headers: { 'Authorization': `Bearer ${authToken}` } }, 10000);
-              const donneesVerif = await reponseVerif.json();
-              // Après une clôture réussie, le cycle se referme immédiatement : "declaration"
-              // redevient volontairement vide (pour permettre une réouverture), donc ce n'est PAS
-              // là qu'il faut vérifier. La seule preuve fiable que le kilométrage a bien été
-              // enregistré est que km_depart_suggere reflète maintenant cette même valeur.
-              const kmReellementEnregistre = donneesVerif.km_depart_suggere;
-              if (kmReellementEnregistre == null || Math.round(kmReellementEnregistre) !== Math.round(arriveeNum)) {
+              const confirme = await reponseKm.json();
+              if (confirme && confirme.km_arrivee !== undefined && (confirme.km_arrivee === null || Math.round(confirme.km_arrivee) !== Math.round(arriveeNum))) {
                 envoiKmReussi = false;
               }
-            } catch (e) { /* si la vérification échoue techniquement, on ne bloque pas la clôture pour autant */ }
+            } catch (e) { /* réponse non lisible : le code 200 du serveur fait foi */ }
           }
         } catch (e) { envoiKmReussi = false; }
       }
