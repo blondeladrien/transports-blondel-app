@@ -545,6 +545,7 @@
             </div>
           </div>
           <div id="mes-indemnites-mensuelles"></div>
+          <div id="mes-vacances-mensuelles" style="margin-top:10px;"></div>
         </div>
         <div class="card">
           <div class="card-title">Mes documents</div>
@@ -1066,8 +1067,38 @@
 
   // Affiche UNIQUEMENT le total du mois sélectionné — jamais le détail quotidien (réservé au
   // modérateur sur le web). Le serveur ne renvoie de toute façon que ses propres indemnités.
+  // Jours de vacances attribués par le modérateur, affichés pour le mois choisi, sous les indemnités.
+  let vacancesRecues = [];
+  async function chargerMesVacances() {
+    if (!authToken) return;
+    try {
+      const reponse = await fetchAvecDelai(`${API_URL}/vacances`, { headers: { 'Authorization': `Bearer ${authToken}` } }, 15000);
+      if (!reponse.ok) return;
+      vacancesRecues = await reponse.json();
+      afficherVacancesDuMoisChoisi();
+    } catch (e) { /* pas grave, la ligne reste vide */ }
+  }
+  function afficherVacancesDuMoisChoisi() {
+    const mois = parseInt(document.getElementById('mes-indemnites-mois').value, 10);
+    const annee = document.getElementById('mes-indemnites-annee').value;
+    const moisFormat = `${annee}-${String(mois + 1).padStart(2, '0')}`;
+    const fmt = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+    // Pour chaque période : uniquement les jours qui tombent dans le mois affiché
+    const lignes = vacancesRecues.map(v => ({ v, jours: v.jours.filter(j => j.startsWith(moisFormat)) })).filter(x => x.jours.length > 0)
+      .sort((a, b) => a.jours[0].localeCompare(b.jours[0]));
+    const total = lignes.reduce((s, x) => s + x.jours.length, 0);
+    const conteneur = document.getElementById('mes-vacances-mensuelles');
+    if (!total) {
+      conteneur.innerHTML = `<div class="mission-row"><span class="mission-label">Vacances</span><span class="mission-value mono">0 jour</span></div>`;
+      return;
+    }
+    conteneur.innerHTML = `<div class="mission-row"><span class="mission-label">Vacances</span><span class="mission-value mono" style="color:var(--ok);">${total} jour${total > 1 ? 's' : ''}</span></div>` +
+      lignes.map(x => `<div class="file-name" style="margin-top:4px;">🌴 ${x.jours.length === 1 || x.jours[0] === x.jours[x.jours.length - 1] ? 'Le ' + fmt(x.jours[0]) : 'Du ' + fmt(x.jours[0]) + ' au ' + fmt(x.jours[x.jours.length - 1])} · ${x.jours.length} jour${x.jours.length > 1 ? 's' : ''}${x.v.note ? ' — ' + x.v.note.replace(/</g, '&lt;') : ''}</div>`).join('');
+  }
+
   async function chargerMesIndemnitesMensuelles() {
     if (!authToken) return;
+    chargerMesVacances();
     try {
       const reponse = await fetchAvecDelai(`${API_URL}/indemnites`, { headers: { 'Authorization': `Bearer ${authToken}` } }, 15000);
       if (!reponse.ok) return;
@@ -1092,8 +1123,8 @@
       conteneur.innerHTML = `<div class="mission-row"><span class="mission-label">${libelle}</span><span class="mission-value mono" style="color:var(--ok);">${total.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</span></div>`;
     }
   }
-  document.getElementById('mes-indemnites-mois').addEventListener('change', afficherIndemnitesDuMoisChoisi);
-  document.getElementById('mes-indemnites-annee').addEventListener('change', afficherIndemnitesDuMoisChoisi);
+  document.getElementById('mes-indemnites-mois').addEventListener('change', () => { afficherIndemnitesDuMoisChoisi(); afficherVacancesDuMoisChoisi(); });
+  document.getElementById('mes-indemnites-annee').addEventListener('change', () => { afficherIndemnitesDuMoisChoisi(); afficherVacancesDuMoisChoisi(); });
 
   // Calcule et affiche la consommation (L/100km) du SEUL véhicule attitré au chauffeur connecté.
   // Le serveur restreint déjà cette route à son propre véhicule ; aucun autre chauffeur n'est visible.
