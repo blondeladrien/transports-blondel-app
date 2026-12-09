@@ -156,6 +156,7 @@
   body.mode-comptable .btn-delete-row, body.mode-comptable .btn-change-fixe, body.mode-comptable .btn-edit-fixe,
   body.mode-comptable #fixe-ajouter, body.mode-comptable #g-ajouter-charge, body.mode-comptable #g-ajouter-produit,
   body.mode-comptable #dsn-enregistrer, body.mode-comptable .reserve-moderateur, body.mode-comptable #btn-add-tracteur, body.mode-comptable #btn-add-remorque{display:none !important;}
+  #view-vacances input, #view-vacances select{background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:6px 9px; font-family:inherit; font-size:13.5px; color-scheme:dark;}
   /* Taxe à l'essieu : champs assortis au thème sombre */
   #view-g-essieu input, #view-g-essieu select{background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:5px 8px; font-family:inherit; font-size:13.5px; color-scheme:dark;}
   #view-g-essieu input:focus, #view-g-essieu select:focus{outline:none; border-color:var(--accent,#5b8def);}
@@ -487,6 +488,10 @@
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg></span>
         Planning mensuel
       </button>
+      <button class="nav-item" data-view="vacances">
+        <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M12 2v2M4.5 5l1.4 1.4M19.5 5l-1.4 1.4M3 9h2M19 9h2"/><path d="M4 21c1.5-3 4.5-4.5 8-4.5s6.5 1.5 8 4.5"/></svg></span>
+        Vacances
+      </button>
       <button class="nav-item" data-view="cloture">
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="19" cy="17" r="2.6"/><path d="M17.8 17l0.9 0.9L20.4 16"/></svg></span>
         Chauffeur
@@ -660,6 +665,37 @@
             <tbody id="chauffeur-tbody"></tbody>
           </table>
           </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-vacances">
+        <div class="panel" style="margin-bottom:20px;">
+          <div class="panel-head"><h2>Ajouter des vacances</h2></div>
+          <div style="display:flex; flex-wrap:wrap; gap:14px; padding:0 18px 8px; align-items:flex-end;">
+            <div><label style="display:block; font-size:12px; color:var(--text-dim); margin-bottom:4px;">Chauffeur</label><select id="vac-chauffeur" style="min-width:190px;"></select></div>
+            <div><label style="display:block; font-size:12px; color:var(--text-dim); margin-bottom:4px;">Du</label><input type="date" id="vac-debut" min="2000-01-01" max="2100-12-31"></div>
+            <div><label style="display:block; font-size:12px; color:var(--text-dim); margin-bottom:4px;">Au (inclus)</label><input type="date" id="vac-fin" min="2000-01-01" max="2100-12-31"></div>
+            <div><label style="display:block; font-size:12px; color:var(--text-dim); margin-bottom:4px;">Jours comptés</label>
+              <select id="vac-mode"><option value="ouvres">Lundi au vendredi</option><option value="ouvrables">Lundi au samedi</option><option value="tous">Tous les jours</option></select></div>
+            <div style="flex:1; min-width:200px;"><label style="display:block; font-size:12px; color:var(--text-dim); margin-bottom:4px;">Note (facultatif)</label><input type="text" id="vac-note" placeholder="ex. congés d'été" style="width:100%;"></div>
+            <button class="btn" id="vac-ajouter">Enregistrer les vacances</button>
+          </div>
+          <div id="vac-apercu" style="font-size:13px; padding:0 18px 14px; color:var(--text-dim);"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Vacances enregistrées</h2>
+            <div style="display:flex; gap:8px;"><select id="vac-filtre-chauffeur" style="width:auto;"></select><select id="vac-filtre-annee" style="width:auto;"></select></div>
+          </div>
+          <div id="vac-totaux" style="font-size:13px; padding:0 18px 10px; line-height:1.7;"></div>
+          <div style="overflow-x:auto;">
+            <table class="table-compta">
+              <thead><tr><th>Chauffeur</th><th>Du</th><th>Au</th><th class="num">Jours</th><th>Comptage</th><th>Note</th><th></th></tr></thead>
+              <tbody id="vac-tbody"></tbody>
+            </table>
+          </div>
+          <div class="placeholder" id="vac-vide" style="display:none;">Aucune vacance enregistrée pour cette sélection.</div>
+          <div style="font-size:12px; color:var(--text-dim); padding:12px 18px;">Chaque chauffeur voit ses propres jours de vacances dans son application mobile, à côté de ses indemnités, ainsi que dans le planning mensuel ici.</div>
         </div>
       </div>
 
@@ -3157,6 +3193,7 @@
     dashboard: 'Tableau de bord',
     chauffeur: 'Planning chauffeur',
     'planning-mensuel': 'Planning mensuel',
+    vacances: 'Vacances',
     cloture: 'Chauffeur',
     historique: 'Historique',
     vehicules: 'Véhicules',
@@ -3197,6 +3234,7 @@
       if (key === 'g-variables') chargerChargesVariables();
       if (key === 'reglages') chargerSauvegardes();
       if (key === 'g-total') chargerTotalCharges();
+      if (key === 'vacances') chargerVacances(true);
       if (key === 'g-comptable') chargerAccesComptable();
       if (key === 'g-graphiques') chargerGraphiques();
       if (key === 'g-totalprod') chargerTotalProduits();
@@ -3681,13 +3719,16 @@
       return;
     }
 
-    const [missions, indemnites, declarationsMois, declarationsToutes, chauffeursTous] = await Promise.all([
+    const [missions, indemnites, declarationsMois, declarationsToutes, chauffeursTous, vacancesMois] = await Promise.all([
       appelApi(`/missions?chauffeur_id=${chauffeurId}&mois=${moisFormat}`),
       appelApi(`/indemnites?chauffeur_id=${chauffeurId}&mois=${moisFormat}`),
       appelApi(`/declarations?chauffeur_id=${chauffeurId}&mois=${moisFormat}`),
       appelApi('/declarations'),
-      appelApi('/chauffeurs')
+      appelApi('/chauffeurs'),
+      appelApi(`/vacances?chauffeur_id=${chauffeurId}&mois=${moisFormat}`)
     ]);
+    const joursVacances = new Set();
+    (vacancesMois || []).forEach(v => v.jours.forEach(j => joursVacances.add(j)));
 
     // Véhicule ATTITRÉ de chaque chauffeur, pour détecter un changement de véhicule déclaré
     const vehiculeAttitreParChauffeur = {};
@@ -3768,6 +3809,10 @@
       } else if (missionsDuJour.length > 1) {
         missionsTexte = `${missionsDuJour.length} missions`;
       }
+      if (joursVacances.has(dateISO)) {
+        const puceVacances = '<span class="chip info"><span class="chip-dot"></span> Vacances</span>';
+        missionsTexte = missionsDuJour.length === 0 ? puceVacances : `${missionsTexte} ${puceVacances}`;
+      }
       const missionsRealisees = missionsDuJour.filter(m => m.realisee);
       const totalTours = missionsRealisees.reduce((s, m) => s + (m.nombre_tours || 0), 0);
       const missionsRealiseesTexte = missionsDuJour.length > 0
@@ -3822,7 +3867,7 @@
     tbody.innerHTML = lignesHtml;
     vide.style.display = 'none';
     document.getElementById('planning-resume').textContent =
-      `${joursTravailles} jour${joursTravailles > 1 ? 's' : ''} avec mission · ${totalToursMois} tour${totalToursMois > 1 ? 's' : ''} réalisé${totalToursMois > 1 ? 's' : ''} · ${totalIndemnites.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € d'indemnités sur le mois`;
+      `${joursTravailles} jour${joursTravailles > 1 ? 's' : ''} avec mission${joursVacances.size ? ` · ${joursVacances.size} jour${joursVacances.size > 1 ? 's' : ''} de vacances` : ''} · ${totalToursMois} tour${totalToursMois > 1 ? 's' : ''} réalisé${totalToursMois > 1 ? 's' : ''} · ${totalIndemnites.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € d'indemnités sur le mois`;
 
     // Ouvre le détail des missions du jour cliqué
     tbody.querySelectorAll('.ligne-jour-cliquable').forEach(tr => {
@@ -7341,6 +7386,80 @@
     });
   }
   document.getElementById('essieu-annee').addEventListener('change', chargerTaxeEssieu);
+
+
+  // ============================================================
+  // VACANCES DES CHAUFFEURS
+  // ============================================================
+  const fmtDateFR = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR');
+  const LIBELLES_MODE_VACANCES = { tous: 'Tous les jours', ouvres: 'Lundi au vendredi', ouvrables: 'Lundi au samedi' };
+  function compterJoursVacances(debut, fin, mode) {
+    if (!debut || !fin || fin < debut) return 0;
+    let n = 0;
+    const d = new Date(debut + 'T00:00:00'), f = new Date(fin + 'T00:00:00');
+    for (; d <= f; d.setDate(d.getDate() + 1)) {
+      const jour = d.getDay();   // 0 = dimanche
+      if (mode === 'tous' || (mode === 'ouvres' && jour >= 1 && jour <= 5) || (mode === 'ouvrables' && jour >= 1 && jour <= 6)) n++;
+    }
+    return n;
+  }
+  function majApercuVacances() {
+    const n = compterJoursVacances(document.getElementById('vac-debut').value, document.getElementById('vac-fin').value, document.getElementById('vac-mode').value);
+    document.getElementById('vac-apercu').textContent = n ? `→ ${n} jour${n > 1 ? 's' : ''} de vacances seront comptés.` : '';
+  }
+  ['vac-debut', 'vac-fin', 'vac-mode'].forEach(id => document.getElementById(id).addEventListener('change', majApercuVacances));
+  (function initAnneesVacances() {
+    const an = new Date().getFullYear();
+    document.getElementById('vac-filtre-annee').innerHTML = [an + 1, an, an - 1].map(a => `<option value="${a}" ${a === an ? 'selected' : ''}>${a}</option>`).join('');
+  })();
+
+  async function chargerVacances(rechargerChauffeurs) {
+    if (rechargerChauffeurs) {
+      const chauffeurs = (await appelApi('/chauffeurs')) || [];
+      const sel = document.getElementById('vac-chauffeur'), filtre = document.getElementById('vac-filtre-chauffeur');
+      const valSel = sel.value, valFiltre = filtre.value;
+      sel.innerHTML = chauffeurs.map(c => `<option value="${c.id}">${echapper(c.nom_complet)}</option>`).join('');
+      filtre.innerHTML = '<option value="">Tous les chauffeurs</option>' + chauffeurs.map(c => `<option value="${c.id}">${echapper(c.nom_complet)}</option>`).join('');
+      if (valSel) sel.value = valSel;
+      if (valFiltre) filtre.value = valFiltre;
+    }
+    const annee = document.getElementById('vac-filtre-annee').value;
+    const chauffeurId = document.getElementById('vac-filtre-chauffeur').value;
+    const periodes = (await appelApi(`/vacances?annee=${annee}${chauffeurId ? '&chauffeur_id=' + chauffeurId : ''}`)) || [];
+    document.getElementById('vac-vide').style.display = periodes.length ? 'none' : 'block';
+    // Seuls les jours de l'année choisie comptent dans les totaux
+    const joursAnnee = (p) => p.jours.filter(j => j.startsWith(annee)).length;
+    const totaux = {};
+    periodes.forEach(p => { totaux[p.chauffeur_nom] = (totaux[p.chauffeur_nom] || 0) + joursAnnee(p); });
+    document.getElementById('vac-totaux').innerHTML = Object.keys(totaux).length
+      ? '<b>Total ' + annee + ' :</b> ' + Object.entries(totaux).map(([nom, n]) => `${echapper(nom)} <b>${n} jour${n > 1 ? 's' : ''}</b>`).join(' · ') : '';
+    document.getElementById('vac-tbody').innerHTML = periodes.map(p => `
+      <tr><td><b>${echapper(p.chauffeur_nom)}</b></td><td class="mono">${fmtDateFR(p.date_debut)}</td><td class="mono">${fmtDateFR(p.date_fin)}</td>
+      <td class="num mono">${p.jours.length}</td><td>${LIBELLES_MODE_VACANCES[p.mode] || p.mode}</td><td>${echapper(p.note || '')}</td>
+      <td><button class="btn-delete-row btn-suppr-vacances" data-id="${p.id}" data-nom="${echapper(p.chauffeur_nom)}" data-periode="${fmtDateFR(p.date_debut)} au ${fmtDateFR(p.date_fin)}" title="Supprimer ces vacances">🗑</button></td></tr>`).join('');
+    document.querySelectorAll('.btn-suppr-vacances').forEach(b => b.addEventListener('click', () => {
+      showConfirm(`Supprimer les vacances de ${b.dataset.nom} (du ${b.dataset.periode}) ? Le chauffeur ne les verra plus dans son application.`, async () => {
+        await appelApi(`/vacances/${b.dataset.id}`, { method: 'DELETE' });
+        chargerVacances(false);
+      });
+    }));
+  }
+  document.getElementById('vac-filtre-annee').addEventListener('change', () => chargerVacances(false));
+  document.getElementById('vac-filtre-chauffeur').addEventListener('change', () => chargerVacances(false));
+  document.getElementById('vac-ajouter').addEventListener('click', async () => {
+    const corps = { chauffeur_id: document.getElementById('vac-chauffeur').value, date_debut: document.getElementById('vac-debut').value,
+                    date_fin: document.getElementById('vac-fin').value, mode: document.getElementById('vac-mode').value, note: document.getElementById('vac-note').value };
+    if (!corps.chauffeur_id || !corps.date_debut || !corps.date_fin) { afficherErreurApi('Choisissez le chauffeur et les dates de début et de fin.'); return; }
+    const rep = await appelApi('/vacances', { method: 'POST', body: JSON.stringify(corps) });
+    if (rep) {
+      document.getElementById('vac-debut').value = ''; document.getElementById('vac-fin').value = ''; document.getElementById('vac-note').value = '';
+      document.getElementById('vac-apercu').textContent = `✓ ${rep.jours} jour${rep.jours > 1 ? 's' : ''} de vacances enregistré${rep.jours > 1 ? 's' : ''}.`;
+      const selAnnee = document.getElementById('vac-filtre-annee'), anneeVac = corps.date_debut.slice(0, 4);
+      if (![...selAnnee.options].some(opt => opt.value === anneeVac)) selAnnee.insertAdjacentHTML('beforeend', `<option value="${anneeVac}">${anneeVac}</option>`);
+      selAnnee.value = anneeVac;
+      chargerVacances(false);
+    }
+  });
 
 </script>
 
