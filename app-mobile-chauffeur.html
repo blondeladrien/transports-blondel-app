@@ -520,9 +520,6 @@
           </div>
           <button class="btn-secondary" id="btn-cloturer">Envoyer ma clôture de journée</button>
         </div>
-      </div>
-
-      <div class="mobile-view" id="mobile-view-administratif">
         <div class="card" id="carte-lettres-voiture">
           <div class="card-title">Lettres de voiture</div>
           <div class="file-name" style="margin-bottom:10px;">Photographiez votre lettre de voiture (une photo par page). Elle est envoyée directement au modérateur.</div>
@@ -538,6 +535,9 @@
               <div class="field"><label>Date</label><input type="date" id="lv-date"></div>
               <div class="field"><label>Client / n° (facultatif)</label><input type="text" id="lv-note" placeholder="ex. Leclerc Limoges"></div>
             </div>
+            <label style="display:flex; gap:8px; align-items:center; font-size:13px; color:var(--text-dim); margin-bottom:10px;">
+              <input type="checkbox" id="lv-recadrer" checked style="width:auto;"> Recadrer automatiquement sur la feuille
+            </label>
             <div class="field"><label>Rendu du scan</label>
               <select id="lv-mode"><option value="couleur">Couleur, sans ombres (recommandé)</option><option value="nb">Noir et blanc net</option><option value="brut">Photo brute</option></select></div>
             <button class="btn-primary" id="lv-envoyer">Envoyer au modérateur</button>
@@ -545,6 +545,9 @@
           <div style="margin-top:16px; font-size:12px; color:var(--text-dim);">Mes dernières lettres envoyées</div>
           <div id="lv-historique"></div>
         </div>
+      </div>
+
+      <div class="mobile-view" id="mobile-view-administratif">
         <div class="card">
           <div class="card-title">Mes indemnités</div>
           <div class="field-row">
@@ -1851,20 +1854,146 @@
       } }
     return out;
   }
+  // --- Recadrage automatique : repère la feuille (zone claire la plus grande), trouve ses 4 coins,
+  // redresse la perspective et jette tout ce qui est autour. Renvoie null si la feuille n'est pas nette.
+  function lvDetecterPage(canvas) {
+    const W = canvas.width, H = canvas.height;
+    const sc = 320 / Math.max(W, H);
+    const sw = Math.max(16, Math.round(W * sc)), sh = Math.max(16, Math.round(H * sc));
+    const petit = document.createElement('canvas'); petit.width = sw; petit.height = sh;
+    const pctx = petit.getContext('2d', { willReadFrequently: true });
+    pctx.drawImage(canvas, 0, 0, sw, sh);
+    const pp = pctx.getImageData(0, 0, sw, sh).data;
+    let gris = new Uint8Array(sw * sh);
+    for (let i = 0; i < sw * sh; i++) gris[i] = (pp[i * 4] * 0.299 + pp[i * 4 + 1] * 0.587 + pp[i * 4 + 2] * 0.114) | 0;
+    gris = lvFlou(gris, sw, sh, 2);
+    // Seuil d'Otsu : sépare « feuille claire » et « fond plus sombre »
+    const histo = new Float64Array(256);
+    for (let i = 0; i < gris.length; i++) histo[gris[i]]++;
+    let somme = 0; for (let v = 0; v < 256; v++) somme += v * histo[v];
+    let sB = 0, wB = 0, meilleur = 0, seuil = 128; const n = gris.length;
+    for (let v = 0; v < 256; v++) {
+      wB += histo[v]; if (!wB) continue; const wF = n - wB; if (!wF) break;
+      sB += v * histo[v]; const mB = sB / wB, mF = (somme - sB) / wF;
+      const inter = wB * wF * (mB - mF) * (mB - mF);
+      if (inter > meilleur) { meilleur = inter; seuil = v; }
+    }
+    const masque = new Uint8Array(n);
+    let clairs = 0; for (let i = 0; i < n; i++) if (gris[i] > seuil) { masque[i] = 1; clairs++; }
+    if (clairs > n * 0.93 || clairs < n * 0.15) return null;   // pas de contraste net entre feuille et fond
+    // Plus grande zone claire d'un seul tenant
+    const etiquette = new Int32Array(n); const pile = new Int32Array(n);
+    let meilleurId = 0, meilleureTaille = 0, id = 0;
+    for (let d = 0; d < n; d++) {
+      if (!masque[d] || etiquette[d]) continue;
+      id++; let top = 0, taille = 0; pile[top++] = d; etiquette[d] = id;
+      while (top) {
+        const c = pile[--top]; taille++;
+        const x = c % sw, y = (c / sw) | 0;
+        if (x > 0 && masque[c - 1] && !etiquette[c - 1]) { etiquette[c - 1] = id; pile[top++] = c - 1; }
+        if (x < sw - 1 && masque[c + 1] && !etiquette[c + 1]) { etiquette[c + 1] = id; pile[top++] = c + 1; }
+        if (y > 0 && masque[c - sw] && !etiquette[c - sw]) { etiquette[c - sw] = id; pile[top++] = c - sw; }
+        if (y < sh - 1 && masque[c + sw] && !etiquette[c + sw]) { etiquette[c + sw] = id; pile[top++] = c + sw; }
+      }
+      if (taille > meilleureTaille) { meilleureTaille = taille; meilleurId = id; }
+    }
+    if (meilleureTaille < n * 0.15) return null;
+    // Les 4 coins = points extrêmes de la zone
+    let tl = null, tr = null, br = null, bl = null, vTl = 1e9, vBr = -1e9, vTr = -1e9, vBl = 1e9;
+    for (let i = 0; i < n; i++) {
+      if (etiquette[i] !== meilleurId) continue;
+      const x = i % sw, y = (i / sw) | 0;
+      if (x + y < vTl) { vTl = x + y; tl = [x, y]; }
+      if (x + y > vBr) { vBr = x + y; br = [x, y]; }
+      if (x - y > vTr) { vTr = x - y; tr = [x, y]; }
+      if (x - y < vBl) { vBl = x - y; bl = [x, y]; }
+    }
+    const quad = [tl, tr, br, bl];
+    let aire = 0; for (let i = 0; i < 4; i++) { const a = quad[i], b = quad[(i + 1) % 4]; aire += a[0] * b[1] - b[0] * a[1]; }
+    aire = Math.abs(aire) / 2;
+    if (aire < n * 0.2 || meilleureTaille / aire < 0.88) return null;   // forme qui n'a pas l'air d'une feuille
+    // Chaque côté du quadrilatère doit réellement longer la feuille (sinon un objet collé a faussé les coins)
+    for (let k = 0; k < 4; k++) {
+      const A = quad[k], B = quad[(k + 1) % 4];
+      for (const t of [0.25, 0.5, 0.75]) {
+        const px = Math.round(A[0] + (B[0] - A[0]) * t), py = Math.round(A[1] + (B[1] - A[1]) * t);
+        let trouve = false;
+        for (let dy = -4; dy <= 4 && !trouve; dy++) for (let dx = -4; dx <= 4; dx++) {
+          const x = px + dx, y = py + dy;
+          if (x >= 0 && x < sw && y >= 0 && y < sh && etiquette[y * sw + x] === meilleurId) { trouve = true; break; }
+        }
+        if (!trouve) return null;
+      }
+    }
+    // Léger recul vers l'intérieur pour ne garder aucun bord du fond
+    const cx = (tl[0] + tr[0] + br[0] + bl[0]) / 4, cy = (tl[1] + tr[1] + br[1] + bl[1]) / 4;
+    return quad.map(([x, y]) => [(x + (cx - x) * 0.012 + 0.5) / sw * W, (y + (cy - y) * 0.012 + 0.5) / sh * H]);
+  }
+
+  function lvRedresser(canvas, quad) {
+    const [p0, p1, p2, p3] = quad;
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    let w = Math.max(dist(p0, p1), dist(p3, p2)), h = Math.max(dist(p0, p3), dist(p1, p2));
+    const r = Math.min(1, 2000 / Math.max(w, h)); w = Math.round(w * r); h = Math.round(h * r);
+    if (w < 200 || h < 200) return null;
+    const x0 = p0[0], y0 = p0[1], x1 = p1[0], y1 = p1[1], x2 = p2[0], y2 = p2[1], x3 = p3[0], y3 = p3[1];
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    let a, b, c, d, e, f, g, hh;
+    if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) { a = x1 - x0; b = x2 - x1; c = x0; d = y1 - y0; e = y2 - y1; f = y0; g = 0; hh = 0; }
+    else {
+      const den = dx1 * dy2 - dx2 * dy1;
+      g = (dx3 * dy2 - dx2 * dy3) / den; hh = (dx1 * dy3 - dx3 * dy1) / den;
+      a = x1 - x0 + g * x1; b = x3 - x0 + hh * x3; c = x0; d = y1 - y0 + g * y1; e = y3 - y0 + hh * y3; f = y0;
+    }
+    const ctxS = canvas.getContext('2d', { willReadFrequently: true });
+    const sW = canvas.width, sH = canvas.height;
+    const src = ctxS.getImageData(0, 0, sW, sH).data;
+    const sortie = document.createElement('canvas'); sortie.width = w; sortie.height = h;
+    const ctxO = sortie.getContext('2d', { willReadFrequently: true });
+    const out = ctxO.createImageData(w, h); const od = out.data;
+    for (let j = 0; j < h; j++) {
+      const v = j / (h - 1);
+      for (let i = 0; i < w; i++) {
+        const u = i / (w - 1);
+        const den = g * u + hh * v + 1;
+        let sx = (a * u + b * v + c) / den, sy = (d * u + e * v + f) / den;
+        sx = sx < 0 ? 0 : sx > sW - 1.001 ? sW - 1.001 : sx; sy = sy < 0 ? 0 : sy > sH - 1.001 ? sH - 1.001 : sy;
+        const ix = sx | 0, iy = sy | 0, fx = sx - ix, fy = sy - iy;
+        const k00 = (iy * sW + ix) * 4, k10 = k00 + 4, k01 = k00 + sW * 4, k11 = k01 + 4;
+        const o = (j * w + i) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          od[o + ch] = (src[k00 + ch] * (1 - fx) + src[k10 + ch] * fx) * (1 - fy) + (src[k01 + ch] * (1 - fx) + src[k11 + ch] * fx) * fy;
+        }
+        od[o + 3] = 255;
+      }
+    }
+    ctxO.putImageData(out, 0, 0);
+    return sortie;
+  }
+
   // mode : 'nb' (noir et blanc net), 'couleur' (couleurs conservées, ombres retirées), 'brut' (photo telle quelle)
-  function lvTraiterImage(fichier, mode) {
+  function lvTraiterImage(fichier, mode, recadrer) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(fichier);
       const img = new Image();
       img.onload = () => {
         const max = 2000;
         const ratio = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-        const W = Math.round(img.naturalWidth * ratio), H = Math.round(img.naturalHeight * ratio);
-        const canvas = document.createElement('canvas');
-        canvas.width = W; canvas.height = H;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, W, H);
+        const W0 = Math.round(img.naturalWidth * ratio), H0 = Math.round(img.naturalHeight * ratio);
+        let canvas = document.createElement('canvas');
+        canvas.width = W0; canvas.height = H0;
+        let ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, W0, H0);
         URL.revokeObjectURL(url);
+        let recadree = false;
+        if (recadrer) {
+          try {
+            const quad = lvDetecterPage(canvas);
+            const redresse = quad ? lvRedresser(canvas, quad) : null;
+            if (redresse) { canvas = redresse; ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
+          } catch (e) { /* pas de recadrage, on garde la photo entière */ }
+        }
+        const W = canvas.width, H = canvas.height;
         if (mode !== 'brut') {
           try {
             const data = ctx.getImageData(0, 0, W, H); const px = data.data;
@@ -1916,7 +2045,7 @@
             ctx.putImageData(data, 0, 0);
           } catch (e) { /* en cas de souci, on garde simplement la photo redimensionnée */ }
         }
-        canvas.toBlob((blob) => blob ? resolve({ blob, apercu: canvas.toDataURL('image/jpeg', 0.4) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.82);
+        canvas.toBlob((blob) => blob ? resolve({ blob, recadree, apercu: canvas.toDataURL('image/jpeg', 0.4) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.82);
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
       img.src = url;
@@ -1929,7 +2058,7 @@
       <div style="position:relative; width:78px;">
         <img src="${p.apercu}" style="width:78px; height:104px; object-fit:cover; border-radius:6px; border:1px solid var(--line);" alt="Page ${i + 1}">
         <button data-lv-suppr="${i}" style="position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:50%; border:none; background:#d64545; color:#fff; font-size:12px; cursor:pointer;">✕</button>
-        <div style="text-align:center; font-size:11px; color:var(--text-dim);">Page ${i + 1}</div>
+        <div style="text-align:center; font-size:11px; color:var(--text-dim);">Page ${i + 1}${p.recadree === false ? '<br>non recadrée' : ''}</div>
       </div>`).join('');
     zone.querySelectorAll('[data-lv-suppr]').forEach(b => b.addEventListener('click', () => {
       lvPages.splice(parseInt(b.dataset.lvSuppr, 10), 1);
@@ -1944,7 +2073,7 @@
     const mode = document.getElementById('lv-mode').value;
     for (const f of Array.from(liste)) {
       if (lvPages.length >= 12) { showBanner('12 pages maximum par lettre de voiture.'); break; }
-      try { lvPages.push(await lvTraiterImage(f, mode)); }
+      try { lvPages.push(await lvTraiterImage(f, mode, document.getElementById('lv-recadrer').checked)); }
       catch (e) { showBanner("⚠️ Cette photo n'a pas pu être lue, réessayez."); }
     }
     lvAfficherPages();
