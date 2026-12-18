@@ -536,7 +536,7 @@
               <div class="field"><label>Client / n° (facultatif)</label><input type="text" id="lv-note" placeholder="ex. Leclerc Limoges"></div>
             </div>
             <label style="display:flex; gap:8px; align-items:center; font-size:13px; color:var(--text-dim); margin-bottom:10px;">
-              <input type="checkbox" id="lv-recadrer" checked style="width:auto;"> Recadrer automatiquement sur la feuille
+              <input type="checkbox" id="lv-recadrer" checked style="width:auto;"> Recadrer sur la feuille (je vérifie les 4 coins)
             </label>
             <div class="field"><label>Rendu du scan</label>
               <select id="lv-mode"><option value="couleur">Couleur, sans ombres (recommandé)</option><option value="nb">Noir et blanc net</option><option value="brut">Photo brute</option></select></div>
@@ -1971,12 +1971,92 @@
     return sortie;
   }
 
+  // --- Écran de cadrage (comme une appli de scan) : 4 coins déplaçables sur la feuille ---
+  function lvEditeurCadre(canvasDepart, detection) {
+    return new Promise((resolve) => {
+      let source = canvasDepart;
+      const marge = 0.06;
+      let quad = detection ? detection.map(p => p.slice())
+        : [[source.width * marge, source.height * marge], [source.width * (1 - marge), source.height * marge],
+           [source.width * (1 - marge), source.height * (1 - marge)], [source.width * marge, source.height * (1 - marge)]];
+      const fiable = !!detection;
+      const ov = document.createElement('div');
+      ov.id = 'lv-editeur';
+      ov.style.cssText = 'position:fixed; inset:0; z-index:10000; background:#0b0d12; display:flex; flex-direction:column;';
+      ov.innerHTML = `
+        <div id="lv-ed-msg" style="color:#fff; font-size:13px; padding:10px 14px; text-align:center; line-height:1.4;"></div>
+        <div id="lv-ed-zone" style="flex:1; position:relative; overflow:hidden; touch-action:none;"><canvas id="lv-ed-canvas" style="position:absolute; left:0; top:0; touch-action:none;"></canvas></div>
+        <div style="display:flex; gap:8px; padding:10px 10px 14px; flex-wrap:wrap;">
+          <button id="lv-ed-annuler" class="btn-secondary" style="margin:0; flex:1; min-width:90px;">✕ Annuler</button>
+          <button id="lv-ed-pivoter" class="btn-secondary" style="margin:0; flex:1; min-width:90px;">↻ Pivoter</button>
+          <button id="lv-ed-entiere" class="btn-secondary" style="margin:0; flex:1; min-width:90px;">Photo entière</button>
+          <button id="lv-ed-ok" class="btn-primary" style="margin:0; flex:2; min-width:140px;">✓ Valider le cadrage</button>
+        </div>`;
+      document.body.appendChild(ov);
+      const zone = ov.querySelector('#lv-ed-zone'), cv = ov.querySelector('#lv-ed-canvas'), cx = cv.getContext('2d');
+      ov.querySelector('#lv-ed-msg').textContent = fiable
+        ? 'Feuille détectée. Vérifiez que les 4 coins verts sont bien sur les coins du document (déplacez-les au doigt si besoin).'
+        : "Placez les 4 coins verts sur les 4 coins de la feuille en les faisant glisser avec le doigt.";
+      let echelle = 1, ox = 0, oy = 0, actif = -1;
+      function mettreEnPage() {
+        const r = zone.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        echelle = Math.min((r.width - 24) / source.width, (r.height - 24) / source.height);
+        ox = (r.width - source.width * echelle) / 2; oy = (r.height - source.height * echelle) / 2;
+        cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px';
+        cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+        cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        dessiner();
+      }
+      const versEcran = (p) => [ox + p[0] * echelle, oy + p[1] * echelle];
+      function dessiner() {
+        cx.clearRect(0, 0, cv.width, cv.height);
+        cx.drawImage(source, ox, oy, source.width * echelle, source.height * echelle);
+        const pts = quad.map(versEcran);
+        cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.closePath();
+        cx.fillStyle = 'rgba(61,220,132,0.12)'; cx.fill();
+        cx.lineWidth = 3; cx.strokeStyle = '#3ddc84'; cx.stroke();
+        pts.forEach((p) => { cx.beginPath(); cx.arc(p[0], p[1], 15, 0, Math.PI * 2); cx.fillStyle = 'rgba(61,220,132,0.85)'; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#fff'; cx.stroke(); });
+      }
+      function pointeur(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+      cv.addEventListener('pointerdown', (e) => {
+        const [x, y] = pointeur(e); let meilleur = -1, dMin = 60;
+        quad.map(versEcran).forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < dMin) { dMin = d; meilleur = i; } });
+        actif = meilleur; if (actif >= 0) { cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+      });
+      cv.addEventListener('pointermove', (e) => {
+        if (actif < 0) return;
+        const [x, y] = pointeur(e);
+        quad[actif] = [Math.max(0, Math.min(source.width - 1, (x - ox) / echelle)), Math.max(0, Math.min(source.height - 1, (y - oy) / echelle))];
+        dessiner(); e.preventDefault();
+      });
+      const relacher = () => { actif = -1; };
+      cv.addEventListener('pointerup', relacher); cv.addEventListener('pointercancel', relacher);
+      const fermer = (resultat) => { window.removeEventListener('resize', mettreEnPage); ov.remove(); resolve(resultat); };
+      ov.querySelector('#lv-ed-annuler').addEventListener('click', () => fermer('annule'));
+      ov.querySelector('#lv-ed-entiere').addEventListener('click', () => fermer({ canvas: source, quad: null }));
+      ov.querySelector('#lv-ed-ok').addEventListener('click', () => fermer({ canvas: source, quad: lvOrdonnerCoins(quad) }));
+      ov.querySelector('#lv-ed-pivoter').addEventListener('click', () => {
+        const nv = document.createElement('canvas'); nv.width = source.height; nv.height = source.width;
+        const c2 = nv.getContext('2d'); c2.translate(nv.width, 0); c2.rotate(Math.PI / 2); c2.drawImage(source, 0, 0);
+        quad = quad.map(([x, y]) => [source.height - y, x]); source = nv; mettreEnPage();
+      });
+      window.addEventListener('resize', mettreEnPage);
+      mettreEnPage();
+    });
+  }
+  // Remet les 4 points dans l'ordre haut-gauche, haut-droit, bas-droit, bas-gauche
+  function lvOrdonnerCoins(q) {
+    const par = (f, max) => q.reduce((m, p) => (max ? f(p) > f(m) : f(p) < f(m)) ? p : m, q[0]);
+    return [par(p => p[0] + p[1], false), par(p => p[0] - p[1], true), par(p => p[0] + p[1], true), par(p => p[0] - p[1], false)].map(p => p.slice());
+  }
+
   // mode : 'nb' (noir et blanc net), 'couleur' (couleurs conservées, ombres retirées), 'brut' (photo telle quelle)
   function lvTraiterImage(fichier, mode, recadrer) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(fichier);
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const max = 2000;
         const ratio = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         const W0 = Math.round(img.naturalWidth * ratio), H0 = Math.round(img.naturalHeight * ratio);
@@ -1987,11 +2067,17 @@
         URL.revokeObjectURL(url);
         let recadree = false;
         if (recadrer) {
-          try {
-            const quad = lvDetecterPage(canvas);
-            const redresse = quad ? lvRedresser(canvas, quad) : null;
-            if (redresse) { canvas = redresse; ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
-          } catch (e) { /* pas de recadrage, on garde la photo entière */ }
+          let detection = null;
+          try { detection = lvDetecterPage(canvas); } catch (e) { detection = null; }
+          const choix = await lvEditeurCadre(canvas, detection);
+          if (choix === 'annule') { reject(new Error('annule')); return; }
+          canvas = choix.canvas; ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (choix.quad) {
+            try {
+              const redresse = lvRedresser(canvas, choix.quad);
+              if (redresse) { canvas = redresse; ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
+            } catch (e) { /* on garde la photo entière */ }
+          }
         }
         const W = canvas.width, H = canvas.height;
         if (mode !== 'brut') {
@@ -2074,7 +2160,7 @@
     for (const f of Array.from(liste)) {
       if (lvPages.length >= 12) { showBanner('12 pages maximum par lettre de voiture.'); break; }
       try { lvPages.push(await lvTraiterImage(f, mode, document.getElementById('lv-recadrer').checked)); }
-      catch (e) { showBanner("⚠️ Cette photo n'a pas pu être lue, réessayez."); }
+      catch (e) { if (!e || e.message !== 'annule') showBanner("⚠️ Cette photo n'a pas pu être lue, réessayez."); }
     }
     lvAfficherPages();
   }
