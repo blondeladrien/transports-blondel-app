@@ -358,6 +358,14 @@
                 <input type="text" id="gazoil-prix" placeholder="ex. 350,00 €">
               </div>
             </div>
+            <div class="field">
+              <label>Payé avec</label>
+              <select id="gazoil-paiement">
+                <option value="">Choisir…</option>
+                <option value="cb">💳 CB (carte bancaire)</option>
+                <option value="leclerc">⛽ Leclerc</option>
+              </select>
+            </div>
             <button class="btn-secondary" id="btn-plein-gazoil">Enregistrer le plein gazoil</button>
           </div>
           <div class="plein-panel" id="panel-adblue">
@@ -1152,13 +1160,13 @@
       consosCalculeesCompletes = [];
       parKm.forEach((p, idx) => {
         if (idx === 0) {
-          consosCalculeesCompletes.push({ date: p.date_plein, km: p.kilometrage, litres: p.litres, prix: p.prix_total, conso: null });
+          consosCalculeesCompletes.push({ date: p.date_plein, km: p.kilometrage, litres: p.litres, prix: p.prix_total, paiement: p.moyen_paiement, conso: null });
           return;
         }
         const precedent = parKm[idx - 1];
         const deltaKm = (p.kilometrage || 0) - (precedent.kilometrage || 0);
         const conso = (deltaKm > 0 && p.litres) ? (p.litres / deltaKm) * 100 : null;
-        consosCalculeesCompletes.push({ date: p.date_plein, km: p.kilometrage, litres: p.litres, prix: p.prix_total, conso });
+        consosCalculeesCompletes.push({ date: p.date_plein, km: p.kilometrage, litres: p.litres, prix: p.prix_total, paiement: p.moyen_paiement, conso });
       });
 
       const avecConso = consosCalculeesCompletes.filter(c => c.conso !== null);
@@ -1208,6 +1216,7 @@
             <div class="mission-row"><span class="mission-label">Kilométrage</span><span class="mission-value mono">${c.km ? c.km.toLocaleString('fr-FR') + ' km' : '—'}</span></div>
             <div class="mission-row"><span class="mission-label">Litres</span><span class="mission-value mono">${c.litres ? c.litres + ' L' : '—'}</span></div>
             <div class="mission-row"><span class="mission-label">Prix</span><span class="mission-value mono">${c.prix != null ? c.prix.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €' : '—'}</span></div>
+            <div class="mission-row"><span class="mission-label">Payé avec</span><span class="mission-value">${c.paiement === 'cb' ? '💳 CB' : c.paiement === 'leclerc' ? '⛽ Leclerc' : '—'}</span></div>
             <div class="mission-row"><span class="mission-label">Conso.</span><span class="mission-value mono">${consoTexte}</span></div>
           </div>
         `;
@@ -1664,7 +1673,8 @@
             date_plein: document.getElementById('gazoil-date').value || new Date().toISOString().slice(0, 10),
             kilometrage: parseInt(km.replace(/[^\d]/g, ''), 10) || null,
             litres: parseFloat(litres.replace(',', '.')) || null,
-            prix_total: parseFloat(prix.replace(',', '.')) || null
+            prix_total: parseFloat(prix.replace(',', '.')) || null,
+            moyen_paiement: document.getElementById('gazoil-paiement').value || null
           })
         });
         envoiReussi = reponse.ok;
@@ -1678,6 +1688,7 @@
     document.getElementById('gazoil-km').value = '';
     document.getElementById('gazoil-litres').value = '';
     document.getElementById('gazoil-prix').value = '';
+    document.getElementById('gazoil-paiement').value = '';
   });
 
   document.getElementById('btn-plein-adblue').addEventListener('click', async () => {
