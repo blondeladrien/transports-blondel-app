@@ -1986,7 +1986,7 @@
     const [p0, p1, p2, p3] = quad;
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     let w = Math.max(dist(p0, p1), dist(p3, p2)), h = Math.max(dist(p0, p3), dist(p1, p2));
-    const r = Math.min(1, 2000 / Math.max(w, h)); w = Math.round(w * r); h = Math.round(h * r);
+    const r = Math.min(1, 3508 / Math.max(w, h)); w = Math.round(w * r); h = Math.round(h * r);
     if (w < 200 || h < 200) return null;
     const x0 = p0[0], y0 = p0[1], x1 = p1[0], y1 = p1[1], x2 = p2[0], y2 = p2[1], x3 = p3[0], y3 = p3[1];
     const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
@@ -2050,6 +2050,9 @@
         ? 'Feuille détectée. Vérifiez que les 4 coins verts sont bien sur les coins du document (déplacez-les au doigt si besoin).'
         : "Placez les 4 coins verts sur les 4 coins de la feuille en les faisant glisser avec le doigt.";
       let echelle = 1, ox = 0, oy = 0, actif = -1;
+      let vue = null;
+      const fairVue = () => { const r = Math.min(1, 1400 / Math.max(source.width, source.height)); vue = document.createElement('canvas'); vue.width = Math.round(source.width * r); vue.height = Math.round(source.height * r); vue.getContext('2d').drawImage(source, 0, 0, vue.width, vue.height); };
+      fairVue();
       function mettreEnPage() {
         const r = zone.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
@@ -2063,7 +2066,7 @@
       const versEcran = (p) => [ox + p[0] * echelle, oy + p[1] * echelle];
       function dessiner() {
         cx.clearRect(0, 0, cv.width, cv.height);
-        cx.drawImage(source, ox, oy, source.width * echelle, source.height * echelle);
+        cx.drawImage(vue, ox, oy, source.width * echelle, source.height * echelle);
         const pts = quad.map(versEcran);
         cx.beginPath(); pts.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.closePath();
         cx.fillStyle = 'rgba(61,220,132,0.12)'; cx.fill();
@@ -2091,7 +2094,7 @@
       ov.querySelector('#lv-ed-pivoter').addEventListener('click', () => {
         const nv = document.createElement('canvas'); nv.width = source.height; nv.height = source.width;
         const c2 = nv.getContext('2d'); c2.translate(nv.width, 0); c2.rotate(Math.PI / 2); c2.drawImage(source, 0, 0);
-        quad = quad.map(([x, y]) => [source.height - y, x]); source = nv; mettreEnPage();
+        quad = quad.map(([x, y]) => [source.height - y, x]); source = nv; fairVue(); mettreEnPage();
       });
       window.addEventListener('resize', mettreEnPage);
       mettreEnPage();
@@ -2114,7 +2117,9 @@
   function lvNettoyerScan(canvas, mode) {
     const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d', { willReadFrequently: true });
     const data = ctx.getImageData(0, 0, W, H); const px = data.data;
-    const sw = Math.max(16, Math.round(W / 4)), sh = Math.max(16, Math.round(H / 4));
+    // Le fond est estimé sur une version réduite à ~390 px quelle que soit la résolution : bandeaux et texte restent « fins » face au voisinage
+    const ech = 390 / Math.max(W, H);
+    const sw = Math.max(16, Math.round(W * ech)), sh = Math.max(16, Math.round(H * ech));
     const petit = document.createElement('canvas'); petit.width = sw; petit.height = sh;
     const pctx = petit.getContext('2d', { willReadFrequently: true });
     pctx.imageSmoothingQuality = 'high'; pctx.drawImage(canvas, 0, 0, sw, sh);
@@ -2145,9 +2150,21 @@
       } else {
         for (let c = 0; c < 3; c++) {
           const b = Math.max(40, bg[i + c]);
-          const v = px[i + c] / b / 0.9 * 255;
+          const v = px[i + c] / b / 0.86 * 255;
           px[i + c] = gamma[v > 255 ? 255 : v < 0 ? 0 : Math.round(v)];
         }
+      }
+    }
+    // Netteté : léger « masque flou » pour redonner du piqué au texte après redressement
+    const copie = new Uint8ClampedArray(px);
+    const canaux = mode === 'nb' ? [0] : [0, 1, 2];
+    for (const c of canaux) {
+      const plan = new Uint8Array(W * H); for (let i = 0, j = 0; i < px.length; i += 4, j++) plan[j] = copie[i + c];
+      const fl = lvFlou(lvFlou(plan, W, H, 1), W, H, 1);
+      for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+        const v = copie[i + c] + 0.8 * (copie[i + c] - fl[j]);
+        const o = v > 255 ? 255 : v < 0 ? 0 : v;
+        if (mode === 'nb') px[i] = px[i + 1] = px[i + 2] = o; else px[i + c] = o;
       }
     }
     ctx.putImageData(data, 0, 0);
@@ -2186,8 +2203,7 @@
       const url = URL.createObjectURL(fichier);
       const img = new Image();
       img.onload = async () => {
-        const max = 2000;
-        const ratio = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const ratio = Math.min(1, 4000 / Math.max(img.naturalWidth, img.naturalHeight), Math.sqrt(12e6 / (img.naturalWidth * img.naturalHeight)));
         const W0 = Math.round(img.naturalWidth * ratio), H0 = Math.round(img.naturalHeight * ratio);
         let canvas = document.createElement('canvas');
         canvas.width = W0; canvas.height = H0;
@@ -2211,7 +2227,10 @@
         }
         const W = canvas.width, H = canvas.height;
         if (mode !== 'brut') { try { lvNettoyerScan(canvas, mode); } catch (e) { /* on garde simplement la photo redimensionnée */ } }
-        canvas.toBlob((blob) => blob ? resolve({ blob, recadree, apercu: canvas.toDataURL('image/jpeg', 0.4) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.82);
+        const vignette = document.createElement('canvas'); const vr = 200 / Math.max(canvas.width, canvas.height);
+        vignette.width = Math.round(canvas.width * vr); vignette.height = Math.round(canvas.height * vr);
+        vignette.getContext('2d').drawImage(canvas, 0, 0, vignette.width, vignette.height);
+        canvas.toBlob((blob) => blob ? resolve({ blob, recadree, apercu: vignette.toDataURL('image/jpeg', 0.7) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.88);
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
       img.src = url;
