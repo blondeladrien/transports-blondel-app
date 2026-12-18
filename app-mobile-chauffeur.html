@@ -1947,7 +1947,7 @@
       }
       const score = somme / 4;
       if (pire < 0.55 || score < 0.7) return null;
-      return { quad, score: score + aire / n * 0.15 };
+      return { quad, score: score + aire / n * 0.5 };
     }
     const candidats = [];
     // Méthode 1 : zone claire (seuil d'Otsu) — feuille claire sur fond plus sombre
@@ -1979,7 +1979,7 @@
     if (!meilleur) return null;
     const q = meilleur.quad;
     const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
-    return q.map(([x, y]) => [(x + (cx - x) * 0.03 + 0.5) / sw * W, (y + (cy - y) * 0.03 + 0.5) / sh * H]);
+    return q.map(([x, y]) => [(x + (cx - x) * -0.012 + 0.5) / sw * W, (y + (cy - y) * -0.012 + 0.5) / sh * H]);
   }
 
   function lvRedresser(canvas, quad) {
@@ -2153,6 +2153,33 @@
     ctx.putImageData(data, 0, 0);
   }
 
+  // Retire les bandes sombres de l'environnement (bureau, table...) restées sur les bords après le redressement
+  function lvRognerBords(canvas) {
+    const W = canvas.width, H = canvas.height;
+    const sc = Math.min(1, 400 / Math.max(W, H)); const sw = Math.max(20, Math.round(W * sc)), sh = Math.max(20, Math.round(H * sc));
+    const pc = document.createElement('canvas'); pc.width = sw; pc.height = sh;
+    const pctx = pc.getContext('2d', { willReadFrequently: true }); pctx.drawImage(canvas, 0, 0, sw, sh);
+    const d = pctx.getImageData(0, 0, sw, sh).data;
+    const lignes = new Float64Array(sh), colonnes = new Float64Array(sw);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      const i = (y * sw + x) * 4, g = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      lignes[y] += g / sw; colonnes[x] += g / sh;
+    }
+    const mediane = (t) => { const part = Array.from(t).slice(Math.round(t.length * 0.2), Math.round(t.length * 0.8)).sort((a, b) => a - b); return part[part.length >> 1]; };
+    const refL = mediane(lignes), refC = mediane(colonnes);
+    const seuil = 0.5;
+    const rogner = (t, ref, max) => { let a = 0; while (a < max && t[a] < ref * seuil) a++; let b = 0; while (b < max && t[t.length - 1 - b] < ref * seuil) b++; return [a, b]; };
+    const [haut, bas] = rogner(lignes, refL, Math.round(sh * 0.04)), [gauche, droite] = rogner(colonnes, refC, Math.round(sw * 0.04));
+    if (!haut && !bas && !gauche && !droite) return canvas;
+    const marge = 1;   // une ligne de plus pour ne garder aucun liseré sombre
+    const x0 = Math.round(Math.max(0, gauche ? gauche + marge : 0) / sc), x1 = W - Math.round(Math.max(0, droite ? droite + marge : 0) / sc);
+    const y0 = Math.round(Math.max(0, haut ? haut + marge : 0) / sc), y1 = H - Math.round(Math.max(0, bas ? bas + marge : 0) / sc);
+    if (x1 - x0 < W * 0.8 || y1 - y0 < H * 0.8) return canvas;
+    const nv = document.createElement('canvas'); nv.width = x1 - x0; nv.height = y1 - y0;
+    nv.getContext('2d').drawImage(canvas, x0, y0, nv.width, nv.height, 0, 0, nv.width, nv.height);
+    return nv;
+  }
+
   // mode : 'nb' (noir et blanc net), 'couleur' (couleurs conservées, ombres retirées), 'brut' (photo telle quelle)
   function lvTraiterImage(fichier, mode, recadrer) {
     return new Promise((resolve, reject) => {
@@ -2178,7 +2205,7 @@
           if (choix.quad) {
             try {
               const redresse = lvRedresser(canvas, choix.quad);
-              if (redresse) { canvas = redresse; ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
+              if (redresse) { canvas = lvRognerBords(redresse); ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
             } catch (e) { /* on garde la photo entière */ }
           }
         }
