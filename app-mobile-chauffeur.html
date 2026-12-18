@@ -538,9 +538,8 @@
               <div class="field"><label>Date</label><input type="date" id="lv-date"></div>
               <div class="field"><label>Client / n° (facultatif)</label><input type="text" id="lv-note" placeholder="ex. Leclerc Limoges"></div>
             </div>
-            <label style="display:flex; gap:8px; align-items:center; font-size:13px; color:var(--text-dim); margin-bottom:6px;">
-              <input type="checkbox" id="lv-ameliorer" checked style="width:auto;"> Améliorer la lisibilité (fond blanc, texte net)
-            </label>
+            <div class="field"><label>Rendu du scan</label>
+              <select id="lv-mode"><option value="couleur">Couleur, sans ombres (recommandé)</option><option value="nb">Noir et blanc net</option><option value="brut">Photo brute</option></select></div>
             <button class="btn-primary" id="lv-envoyer">Envoyer au modérateur</button>
           </div>
           <div style="margin-top:16px; font-size:12px; color:var(--text-dim);">Mes dernières lettres envoyées</div>
@@ -1818,43 +1817,106 @@
   // ============================================================
   const lvPages = [];   // { blob, apercu } : une entrée par page photographiée
 
-  // Transforme la photo en « scan » : réduite, fond éclairci, texte contrasté
-  function lvTraiterImage(fichier, ameliorer) {
+  // Transforme la photo en « scan » : supprime les ombres et l'éclairage inégal en comparant la page
+  // à son propre fond estimé (comme un scanner), puis blanchit le papier et durcit le texte.
+  function lvFiltreMax(src, w, h, r) {
+    const tmp = new Uint8Array(w * h), out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let m = 0; const x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r);
+      for (let k = x0; k <= x1; k++) { const v = src[y * w + k]; if (v > m) m = v; }
+      tmp[y * w + x] = m;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let m = 0; const y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r);
+      for (let k = y0; k <= y1; k++) { const v = tmp[k * w + x]; if (v > m) m = v; }
+      out[y * w + x] = m;
+    }
+    return out;
+  }
+  function lvFlou(src, w, h, r) {
+    const tmp = new Float32Array(w * h), out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) { let acc = 0, n = 0;
+      for (let x = -r; x < w; x++) {
+        const add = x + r, del = x - r - 1;
+        if (add < w) { acc += src[y * w + add]; n++; }
+        if (del >= 0) { acc -= src[y * w + del]; n--; }
+        if (x >= 0) tmp[y * w + x] = acc / n;
+      } }
+    for (let x = 0; x < w; x++) { let acc = 0, n = 0;
+      for (let y = -r; y < h; y++) {
+        const add = y + r, del = y - r - 1;
+        if (add < h) { acc += tmp[add * w + x]; n++; }
+        if (del >= 0) { acc -= tmp[del * w + x]; n--; }
+        if (y >= 0) out[y * w + x] = acc / n;
+      } }
+    return out;
+  }
+  // mode : 'nb' (noir et blanc net), 'couleur' (couleurs conservées, ombres retirées), 'brut' (photo telle quelle)
+  function lvTraiterImage(fichier, mode) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(fichier);
       const img = new Image();
       img.onload = () => {
-        const max = 1800;
+        const max = 2000;
         const ratio = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const W = Math.round(img.naturalWidth * ratio), H = Math.round(img.naturalHeight * ratio);
         const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.naturalWidth * ratio);
-        canvas.height = Math.round(img.naturalHeight * ratio);
+        canvas.width = W; canvas.height = H;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, W, H);
         URL.revokeObjectURL(url);
-        if (ameliorer) {
-          const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const px = data.data;
-          const histo = new Uint32Array(256);
-          for (let i = 0; i < px.length; i += 4) {
-            const g = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) | 0;
-            px[i] = px[i + 1] = px[i + 2] = g;
-            histo[g]++;
-          }
-          const total = px.length / 4;
-          let cumul = 0, noir = 0, blanc = 255;
-          for (let v = 0; v < 256; v++) { cumul += histo[v]; if (cumul >= total * 0.02) { noir = v; break; } }
-          cumul = 0;
-          for (let v = 255; v >= 0; v--) { cumul += histo[v]; if (cumul >= total * 0.25) { blanc = v; break; } }
-          if (blanc - noir < 40) { noir = Math.max(0, blanc - 120); }
-          const echelle = 255 / (blanc - noir);
-          for (let i = 0; i < px.length; i += 4) {
-            const v = Math.max(0, Math.min(255, (px[i] - noir) * echelle));
-            px[i] = px[i + 1] = px[i + 2] = v;
-          }
-          ctx.putImageData(data, 0, 0);
+        if (mode !== 'brut') {
+          try {
+            const data = ctx.getImageData(0, 0, W, H); const px = data.data;
+            // 1) Fond estimé : image réduite, on garde le plus clair du voisinage (efface le texte), puis on lisse
+            const sw = Math.max(16, Math.round(W / 8)), sh = Math.max(16, Math.round(H / 8));
+            const petit = document.createElement('canvas'); petit.width = sw; petit.height = sh;
+            const pctx = petit.getContext('2d', { willReadFrequently: true });
+            pctx.drawImage(canvas, 0, 0, sw, sh);
+            const pp = pctx.getImageData(0, 0, sw, sh).data;
+            const gris = new Uint8Array(sw * sh);
+            for (let i = 0; i < sw * sh; i++) gris[i] = (pp[i * 4] * 0.299 + pp[i * 4 + 1] * 0.587 + pp[i * 4 + 2] * 0.114) | 0;
+            let fond = lvFiltreMax(gris, sw, sh, 5);
+            fond = lvFlou(lvFlou(fond, sw, sh, 6), sw, sh, 6);
+            const fondCanvas = document.createElement('canvas'); fondCanvas.width = sw; fondCanvas.height = sh;
+            const fctx = fondCanvas.getContext('2d');
+            const fImg = fctx.createImageData(sw, sh);
+            for (let i = 0; i < sw * sh; i++) { fImg.data[i * 4] = fImg.data[i * 4 + 1] = fImg.data[i * 4 + 2] = fond[i]; fImg.data[i * 4 + 3] = 255; }
+            fctx.putImageData(fImg, 0, 0);
+            const grand = document.createElement('canvas'); grand.width = W; grand.height = H;
+            const gctx = grand.getContext('2d', { willReadFrequently: true });
+            gctx.imageSmoothingEnabled = true; gctx.imageSmoothingQuality = 'high';
+            gctx.drawImage(fondCanvas, 0, 0, W, H);
+            const bg = gctx.getImageData(0, 0, W, H).data;
+            // 2) Chaque pixel est divisé par le fond local : l'ombre disparaît, le papier devient uniformément blanc
+            const histo = new Uint32Array(256);
+            for (let i = 0; i < px.length; i += 4) {
+              const b = Math.max(40, bg[i]);
+              if (mode === 'nb') {
+                const g = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) * 255 / b;
+                const v = g > 255 ? 255 : g;
+                px[i] = px[i + 1] = px[i + 2] = v; histo[v | 0]++;
+              } else {
+                const r = px[i] * 255 / b, gg = px[i + 1] * 255 / b, bl = px[i + 2] * 255 / b;
+                px[i] = r > 255 ? 255 : r; px[i + 1] = gg > 255 ? 255 : gg; px[i + 2] = bl > 255 ? 255 : bl;
+                histo[((px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) | 0)]++;
+              }
+            }
+            // 3) Courbe finale : papier -> blanc pur, encre -> plus foncée
+            const total = W * H; let cumul = 0, noir = 0;
+            for (let v = 0; v < 256; v++) { cumul += histo[v]; if (cumul >= total * 0.01) { noir = v; break; } }
+            const blanc = 215;
+            noir = Math.min(noir, blanc - 60);
+            const lut = new Uint8Array(256);
+            for (let v = 0; v < 256; v++) {
+              let t = (v - noir) / (blanc - noir); t = t < 0 ? 0 : t > 1 ? 1 : t;
+              lut[v] = Math.round(255 * Math.pow(t, 1.35));
+            }
+            for (let i = 0; i < px.length; i += 4) { px[i] = lut[px[i]]; px[i + 1] = lut[px[i + 1]]; px[i + 2] = lut[px[i + 2]]; }
+            ctx.putImageData(data, 0, 0);
+          } catch (e) { /* en cas de souci, on garde simplement la photo redimensionnée */ }
         }
-        canvas.toBlob((blob) => blob ? resolve({ blob, apercu: canvas.toDataURL('image/jpeg', 0.4) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.8);
+        canvas.toBlob((blob) => blob ? resolve({ blob, apercu: canvas.toDataURL('image/jpeg', 0.4) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.82);
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
       img.src = url;
@@ -1879,10 +1941,10 @@
   }
 
   async function lvAjouterFichiers(liste) {
-    const ameliorer = document.getElementById('lv-ameliorer').checked;
+    const mode = document.getElementById('lv-mode').value;
     for (const f of Array.from(liste)) {
       if (lvPages.length >= 12) { showBanner('12 pages maximum par lettre de voiture.'); break; }
-      try { lvPages.push(await lvTraiterImage(f, ameliorer)); }
+      try { lvPages.push(await lvTraiterImage(f, mode)); }
       catch (e) { showBanner("⚠️ Cette photo n'a pas pu être lue, réessayez."); }
     }
     lvAfficherPages();
