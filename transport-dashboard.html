@@ -868,6 +868,7 @@
                   <th>Kilométrage</th>
                   <th>Litres</th>
                   <th>Prix total</th>
+                  <th>Paiement</th>
                   <th>Conso.</th>
                   <th></th>
                 </tr>
@@ -2156,6 +2157,14 @@
             <label>Prix total</label>
             <input type="text" id="plein-prix" placeholder="ex. 350,00 €">
           </div>
+        </div>
+        <div class="field">
+          <label>Payé avec</label>
+          <select id="plein-paiement">
+            <option value="">Non précisé</option>
+            <option value="cb">💳 CB (carte bancaire)</option>
+            <option value="leclerc">⛽ Leclerc</option>
+          </select>
         </div>
       </div>
       <div class="modal-foot">
@@ -5416,6 +5425,16 @@
     texteBtn.textContent = 'Rafraîchir';
   });
 
+  // Moyen de paiement d'un plein de gasoil : CB (carte bancaire) ou Leclerc
+  function selectPaiementHtml(valeur) {
+    const v = valeur || '';
+    return `<select class="select-paiement" title="Moyen de paiement" style="background:var(--panel-2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:3px 6px; font-family:inherit; font-size:12px;">
+      <option value=""${v === '' ? ' selected' : ''}>—</option>
+      <option value="cb"${v === 'cb' ? ' selected' : ''}>💳 CB</option>
+      <option value="leclerc"${v === 'leclerc' ? ' selected' : ''}>⛽ Leclerc</option>
+    </select>`;
+  }
+
   async function chargerPleinsReels() {
     // --- Gazoil : avec calcul de consommation (nécessite l'historique complet du véhicule) ---
     const pleinsGazoil = await appelApi(`/pleins?type_carburant=gazoil&_=${Date.now()}`);
@@ -5457,6 +5476,7 @@
         tr.dataset.prix = p.prix_total != null ? p.prix_total.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €' : '—';
         tr.dataset.conso = consoValeur;
         tr.dataset.chauffeur = p.chauffeur_nom || '';
+        tr.dataset.paiement = p.moyen_paiement || '';
         tr.dataset.serverId = p.id;
         const dateAffichee = new Date(p.date_plein + 'T00:00:00').toLocaleDateString('fr-FR');
         tr.innerHTML = `
@@ -5466,6 +5486,7 @@
           <td class="mono plein-cell-editable" data-champ="kilometrage" title="Cliquer pour modifier">${p.kilometrage ? p.kilometrage.toLocaleString('fr-FR') + ' km' : '—'}</td>
           <td class="mono plein-cell-editable" data-champ="litres" title="Cliquer pour modifier">${p.litres ? p.litres + ' L' : '—'}</td>
           <td class="mono plein-cell-editable" data-champ="prix_total" title="Cliquer pour modifier">${tr.dataset.prix}</td>
+          <td>${selectPaiementHtml(p.moyen_paiement)}</td>
           <td class="mono">${consoTexte}</td>
           <td><button class="btn-delete-row" title="Supprimer">🗑</button></td>
         `;
@@ -5606,8 +5627,27 @@
       parChauffeur[nom].prix += prix;
     });
     const summaryEl = document.getElementById('conso-summary-chauffeur');
+    // Totaux par moyen de paiement (mêmes filtres et même période)
+    const parPaiement = { cb: { litres: 0, prix: 0 }, leclerc: { litres: 0, prix: 0 }, '': { litres: 0, prix: 0 } };
+    document.querySelectorAll('#conso-tbody tr').forEach(row => {
+      if (!ligneCorrespondFiltres(row, filtres)) return;
+      const d = row.dataset.date || '';
+      if (d.slice(0, 4) !== anneeSel) return;
+      if (moisSel !== 'tous' && parseInt(d.slice(5, 7), 10) - 1 !== parseInt(moisSel, 10)) return;
+      const cle = row.dataset.paiement === 'cb' || row.dataset.paiement === 'leclerc' ? row.dataset.paiement : '';
+      parPaiement[cle].litres += parseFloat(row.dataset.litres) || 0;
+      parPaiement[cle].prix += parseEuro(row.dataset.prix || '0');
+    });
+    const cartesPaiement = [['cb', '💳 Payé en CB'], ['leclerc', '⛽ Payé chez Leclerc'], ['', 'Paiement non précisé']]
+      .filter(([cle]) => cle !== '' || parPaiement[''].litres > 0 || parPaiement[''].prix > 0)
+      .map(([cle, titre]) => `
+      <div class="conso-card">
+        <div class="stat-label">${titre}</div>
+        <div class="stat-value ok">${parPaiement[cle].prix.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</div>
+        <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">${parPaiement[cle].litres.toLocaleString('fr-FR')} L</div>
+      </div>`).join('');
     const entries = Object.entries(parChauffeur);
-    if (entries.length === 0) {
+    if (entries.length === 0 && !cartesPaiement) {
       summaryEl.innerHTML = '<div class="placeholder" style="padding:24px;">Aucun plein enregistré pour cette période.</div>';
       return;
     }
@@ -5617,7 +5657,7 @@
         <div class="stat-value ok">${data.litres.toLocaleString('fr-FR')} L</div>
         <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">${data.prix.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</div>
       </div>
-    `).join('');
+    `).join('') + cartesPaiement;
   }
   updateConsoSummaryChauffeur();
   ['conso-chauffeur-mois', 'conso-chauffeur-annee'].forEach(id => {
@@ -5699,6 +5739,17 @@
     });
   });
   afficherTICPE();
+
+  document.getElementById('conso-tbody').addEventListener('change', async (e) => {
+    const sel = e.target.closest('.select-paiement');
+    if (!sel) return;
+    const row = sel.closest('tr');
+    row.dataset.paiement = sel.value;
+    if (row.dataset.serverId) {
+      await appelApi(`/pleins/${row.dataset.serverId}`, { method: 'PATCH', body: JSON.stringify({ moyen_paiement: sel.value || null }) });
+    }
+    updateConsoSummaryChauffeur();
+  });
 
   document.getElementById('conso-tbody').addEventListener('click', (e) => {
     const cellEditable = e.target.closest('.plein-cell-editable');
@@ -5847,7 +5898,8 @@
         body: JSON.stringify({
           tracteur_id: tracteurServerId, chauffeur_id: chauffeurServerId,
           type_carburant: 'gazoil', date_plein: dateRaw || new Date().toISOString().slice(0, 10),
-          kilometrage: km, litres: litres, prix_total: parseEuro(prix)
+          kilometrage: km, litres: litres, prix_total: parseEuro(prix),
+          moyen_paiement: document.getElementById('plein-paiement').value || null
         })
       });
     }
@@ -5860,6 +5912,7 @@
     tr.dataset.prix = prix;
     tr.dataset.conso = consoValeur;
     tr.dataset.chauffeur = chauffeur;
+    tr.dataset.paiement = document.getElementById('plein-paiement').value || '';
     if (resultatPleinApi) tr.dataset.serverId = resultatPleinApi.id;
     tr.innerHTML = `
       <td class="mono">${dateAffichee}</td>
@@ -5868,6 +5921,7 @@
       <td class="mono">${km.toLocaleString('fr-FR')} km</td>
       <td class="mono">${litres ? litres + ' L' : '—'}</td>
       <td class="mono">${prix}</td>
+      <td>${selectPaiementHtml(document.getElementById('plein-paiement').value)}</td>
       <td class="mono">${consoTexte}</td>
       <td><button class="btn-delete-row" title="Supprimer">🗑</button></td>
     `;
@@ -5877,6 +5931,7 @@
     afficherTICPE();
 
     document.getElementById('plein-date').value = '';
+    document.getElementById('plein-paiement').value = '';
     document.getElementById('plein-km').value = '';
     document.getElementById('plein-litres').value = '';
     document.getElementById('plein-prix').value = '';
