@@ -7306,14 +7306,14 @@
   const TYPES_SAUVEGARDE = { auto: 'Automatique (nuit)', demarrage: 'Avant mise à jour', manuelle: 'Manuelle', restauration: 'Avant une restauration' };
   const tailleLisible = (o) => o >= 1048576 ? (o / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo' : Math.max(1, Math.round(o / 1024)).toLocaleString('fr-FR') + ' Ko';
 
-  async function telechargerFichierApi(chemin, nomParDefaut) {
+  async function telechargerFichierApi(chemin, nomParDefaut, nomImpose) {
     try {
       const reponse = await fetch(`${API_URL}${chemin}`, { headers: { 'Authorization': `Bearer ${authToken}` } });
       if (!reponse.ok) { const d = await reponse.json().catch(() => ({})); afficherErreurApi(d.erreur || 'Téléchargement impossible.'); return; }
       const blob = await reponse.blob();
       const nom = (reponse.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)"?/);
       const lien = document.createElement('a');
-      lien.href = URL.createObjectURL(blob); lien.download = nom ? nom[1] : nomParDefaut.replace('.db', '_' + new Date().toISOString().slice(0, 10) + '.db');
+      lien.href = URL.createObjectURL(blob); lien.download = nomImpose ? nomImpose : nom ? nom[1] : nomParDefaut.replace('.db', '_' + new Date().toISOString().slice(0, 10) + '.db');
       document.body.appendChild(lien); lien.click(); lien.remove();
       setTimeout(() => URL.revokeObjectURL(lien.href), 5000);
     } catch (e) { afficherErreurApi('Téléchargement impossible : serveur injoignable.'); }
@@ -7581,6 +7581,7 @@
     if (document.getElementById('lv-filtre-mois').value) q.set('mois', document.getElementById('lv-filtre-mois').value);
     if (document.getElementById('lv-filtre-statut').value) q.set('statut', document.getElementById('lv-filtre-statut').value);
     const lettres = (await appelApi('/lettres-voiture?' + q.toString())) || [];
+    lettres.forEach(l => { lvIndex[l.id] = l; });
     const tbody = document.getElementById('lv-tbody');
     document.getElementById('lv-vide').style.display = lettres.length ? 'none' : 'block';
     tbody.innerHTML = lettres.map(l => `<tr>
@@ -7600,7 +7601,7 @@
       chargerLettresVoiture(false); majBadgeLettres();
     }));
     tbody.querySelectorAll('.lv-voir').forEach(b => b.addEventListener('click', () => ouvrirLettreVoiture(b.dataset.id, parseInt(b.dataset.pages, 10), b.dataset.titre)));
-    tbody.querySelectorAll('.lv-pdf').forEach(b => b.addEventListener('click', () => telechargerFichierApi(`/lettres-voiture/${b.dataset.id}/pdf`, 'lettre_de_voiture.pdf')));
+    tbody.querySelectorAll('.lv-pdf').forEach(b => b.addEventListener('click', () => telechargerLettrePdf(b.dataset.id)));
     tbody.querySelectorAll('.lv-suppr').forEach(b => b.addEventListener('click', () => {
       showConfirm(`Supprimer définitivement la lettre de voiture de ${b.dataset.titre} ? Les photos seront effacées.`, async () => {
         await appelApi(`/lettres-voiture/${b.dataset.id}`, { method: 'DELETE' });
@@ -7619,6 +7620,18 @@
     badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none';
   }
   setTimeout(() => { if (!modeComptable) majBadgeLettres(); }, 3000);
+
+  // Téléchargement d'une lettre de voiture en PDF avec un nom choisi par le modérateur
+  const lvIndex = {};
+  function telechargerLettrePdf(id) {
+    const l = lvIndex[id] || {};
+    const date = l.date_lettre ? new Date(l.date_lettre + 'T00:00:00').toLocaleDateString('fr-FR').replace(/\//g, '-') : '';
+    const proposition = ['Lettre de voiture', date, l.chauffeur_nom, l.note].filter(Boolean).join(' ');
+    const saisie = window.prompt('Nom du fichier PDF (vous pouvez le modifier) :', proposition);
+    if (saisie === null) return;                                   // annulé
+    const propre = saisie.replace(/[\\/:*?"<>|]+/g, '-').replace(/\.pdf$/i, '').trim() || proposition;
+    telechargerFichierApi(`/lettres-voiture/${id}/pdf`, 'lettre_de_voiture.pdf', propre + '.pdf');
+  }
 
   let lvIdOuvert = null; const lvUrlsBlob = [];
   async function ouvrirLettreVoiture(id, nbPages, titre) {
@@ -7640,7 +7653,7 @@
     zone.innerHTML = morceaux.join('');
   }
   document.getElementById('lv-visionneuse-fermer').addEventListener('click', () => { document.getElementById('lv-visionneuse').style.display = 'none'; lvUrlsBlob.splice(0).forEach(u => URL.revokeObjectURL(u)); });
-  document.getElementById('lv-visionneuse-pdf').addEventListener('click', () => { if (lvIdOuvert) telechargerFichierApi(`/lettres-voiture/${lvIdOuvert}/pdf`, 'lettre_de_voiture.pdf'); });
+  document.getElementById('lv-visionneuse-pdf').addEventListener('click', () => { if (lvIdOuvert) telechargerLettrePdf(lvIdOuvert); });
 </script>
 
   </div>
