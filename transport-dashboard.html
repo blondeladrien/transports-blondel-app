@@ -492,6 +492,10 @@
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M12 2v2M4.5 5l1.4 1.4M19.5 5l-1.4 1.4M3 9h2M19 9h2"/><path d="M4 21c1.5-3 4.5-4.5 8-4.5s6.5 1.5 8 4.5"/></svg></span>
         Vacances
       </button>
+      <button class="nav-item" data-view="lettres-voiture">
+        <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h8M9 17h8"/></svg></span>
+        Lettres de voiture <span id="lv-badge" style="display:none; margin-left:6px; background:#d64545; color:#fff; border-radius:10px; padding:1px 7px; font-size:11px;"></span>
+      </button>
       <button class="nav-item" data-view="cloture">
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="19" cy="17" r="2.6"/><path d="M17.8 17l0.9 0.9L20.4 16"/></svg></span>
         Chauffeur
@@ -665,6 +669,37 @@
             <tbody id="chauffeur-tbody"></tbody>
           </table>
           </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-lettres-voiture">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Lettres de voiture reçues</h2>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <select id="lv-filtre-chauffeur" style="width:auto;"></select>
+              <select id="lv-filtre-mois" style="width:auto;"></select>
+              <select id="lv-filtre-statut" style="width:auto;"><option value="">Toutes</option><option value="nouvelle">À traiter</option><option value="traitee">Traitées</option></select>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="table-compta">
+              <thead><tr><th>Date</th><th>Chauffeur</th><th>Client / n°</th><th class="num">Pages</th><th>Reçue le</th><th>Statut</th><th></th></tr></thead>
+              <tbody id="lv-tbody"></tbody>
+            </table>
+          </div>
+          <div class="placeholder" id="lv-vide" style="display:none;">Aucune lettre de voiture pour cette sélection.</div>
+          <div style="font-size:12px; color:var(--text-dim); padding:12px 18px;">Les chauffeurs les envoient depuis leur application (Administratif → Lettres de voiture). Cliquez sur 👁 pour les lire, ⬇ pour télécharger le PDF complet. Les photos sont conservées sur le disque du serveur (hors sauvegarde de la base) : téléchargez le PDF des lettres à archiver.</div>
+        </div>
+      </div>
+
+      <div id="lv-visionneuse" style="display:none; position:fixed; inset:0; z-index:9000; background:rgba(0,0,0,.85); overflow:auto; padding:24px;">
+        <div style="max-width:900px; margin:0 auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; color:#fff;">
+            <div id="lv-visionneuse-titre" style="font-size:16px; font-weight:600;"></div>
+            <div style="display:flex; gap:8px;"><button class="btn" id="lv-visionneuse-pdf">⬇ PDF</button><button class="btn-ghost" id="lv-visionneuse-fermer">✕ Fermer</button></div>
+          </div>
+          <div id="lv-visionneuse-pages"></div>
         </div>
       </div>
 
@@ -3203,6 +3238,7 @@
     chauffeur: 'Planning chauffeur',
     'planning-mensuel': 'Planning mensuel',
     vacances: 'Vacances',
+    'lettres-voiture': 'Lettres de voiture',
     cloture: 'Chauffeur',
     historique: 'Historique',
     vehicules: 'Véhicules',
@@ -3244,6 +3280,7 @@
       if (key === 'reglages') chargerSauvegardes();
       if (key === 'g-total') chargerTotalCharges();
       if (key === 'vacances') chargerVacances(true);
+      if (key === 'lettres-voiture') chargerLettresVoiture(true);
       if (key === 'g-comptable') chargerAccesComptable();
       if (key === 'g-graphiques') chargerGraphiques();
       if (key === 'g-totalprod') chargerTotalProduits();
@@ -7516,6 +7553,94 @@
     }
   });
 
+
+  // ============================================================
+  // LETTRES DE VOITURE (reçues depuis l'appli mobile des chauffeurs)
+  // ============================================================
+  (function initFiltresLettres() {
+    const sel = document.getElementById('lv-filtre-mois');
+    const d = new Date(); const opts = ['<option value="">Tous les mois</option>'];
+    for (let i = 0; i < 18; i++) {
+      const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
+      const cle = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`;
+      opts.push(`<option value="${cle}" ${i === 0 ? 'selected' : ''}>${NOMS_MOIS_LONGS[m.getMonth()]} ${m.getFullYear()}</option>`);
+    }
+    sel.innerHTML = opts.join('');
+  })();
+
+  let lvChauffeursCharges = false;
+  async function chargerLettresVoiture(rechargerChauffeurs) {
+    const selCh = document.getElementById('lv-filtre-chauffeur');
+    if (rechargerChauffeurs && !lvChauffeursCharges) {
+      const chauffeurs = (await appelApi('/chauffeurs')) || [];
+      selCh.innerHTML = '<option value="">Tous les chauffeurs</option>' + chauffeurs.map(c => `<option value="${c.id}">${echapper(c.nom_complet)}</option>`).join('');
+      lvChauffeursCharges = true;
+    }
+    const q = new URLSearchParams();
+    if (selCh.value) q.set('chauffeur_id', selCh.value);
+    if (document.getElementById('lv-filtre-mois').value) q.set('mois', document.getElementById('lv-filtre-mois').value);
+    if (document.getElementById('lv-filtre-statut').value) q.set('statut', document.getElementById('lv-filtre-statut').value);
+    const lettres = (await appelApi('/lettres-voiture?' + q.toString())) || [];
+    const tbody = document.getElementById('lv-tbody');
+    document.getElementById('lv-vide').style.display = lettres.length ? 'none' : 'block';
+    tbody.innerHTML = lettres.map(l => `<tr>
+      <td class="mono">${new Date(l.date_lettre + 'T00:00:00').toLocaleDateString('fr-FR')}</td>
+      <td>${echapper(l.chauffeur_nom)}</td>
+      <td>${echapper(l.note || '—')}</td>
+      <td class="num mono">${l.nb_pages}</td>
+      <td class="mono">${echapper((l.cree_le || '').slice(0, 16).replace('T', ' '))}</td>
+      <td><button class="btn-ghost lv-statut" data-id="${l.id}" data-statut="${l.statut}" style="padding:3px 9px; ${l.statut === 'nouvelle' ? 'border-color:#d6a545; color:#d6a545;' : ''}">${l.statut === 'nouvelle' ? '● À traiter' : '✓ Traitée'}</button></td>
+      <td style="white-space:nowrap;">
+        <button class="btn-ghost lv-voir" data-id="${l.id}" data-pages="${l.nb_pages}" data-titre="${echapper(l.chauffeur_nom)} — ${new Date(l.date_lettre + 'T00:00:00').toLocaleDateString('fr-FR')}" title="Lire">👁</button>
+        <button class="btn-ghost lv-pdf" data-id="${l.id}" title="Télécharger le PDF">⬇</button>
+        <button class="btn-delete-row lv-suppr" data-id="${l.id}" data-titre="${echapper(l.chauffeur_nom)} du ${new Date(l.date_lettre + 'T00:00:00').toLocaleDateString('fr-FR')}" title="Supprimer">🗑</button>
+      </td></tr>`).join('');
+    tbody.querySelectorAll('.lv-statut').forEach(b => b.addEventListener('click', async () => {
+      await appelApi(`/lettres-voiture/${b.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ statut: b.dataset.statut === 'nouvelle' ? 'traitee' : 'nouvelle' }) });
+      chargerLettresVoiture(false); majBadgeLettres();
+    }));
+    tbody.querySelectorAll('.lv-voir').forEach(b => b.addEventListener('click', () => ouvrirLettreVoiture(b.dataset.id, parseInt(b.dataset.pages, 10), b.dataset.titre)));
+    tbody.querySelectorAll('.lv-pdf').forEach(b => b.addEventListener('click', () => telechargerFichierApi(`/lettres-voiture/${b.dataset.id}/pdf`, 'lettre_de_voiture.pdf')));
+    tbody.querySelectorAll('.lv-suppr').forEach(b => b.addEventListener('click', () => {
+      showConfirm(`Supprimer définitivement la lettre de voiture de ${b.dataset.titre} ? Les photos seront effacées.`, async () => {
+        await appelApi(`/lettres-voiture/${b.dataset.id}`, { method: 'DELETE' });
+        chargerLettresVoiture(false); majBadgeLettres();
+      });
+    }));
+    majBadgeLettres();
+  }
+  ['lv-filtre-chauffeur', 'lv-filtre-mois', 'lv-filtre-statut'].forEach(id => document.getElementById(id).addEventListener('change', () => chargerLettresVoiture(false)));
+
+  async function majBadgeLettres() {
+    const nouvelles = await appelApi('/lettres-voiture?statut=nouvelle');
+    const badge = document.getElementById('lv-badge');
+    if (!badge) return;
+    const n = (nouvelles || []).length;
+    badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none';
+  }
+  setTimeout(() => { if (!modeComptable) majBadgeLettres(); }, 3000);
+
+  let lvIdOuvert = null; const lvUrlsBlob = [];
+  async function ouvrirLettreVoiture(id, nbPages, titre) {
+    lvIdOuvert = id;
+    document.getElementById('lv-visionneuse-titre').textContent = titre;
+    const zone = document.getElementById('lv-visionneuse-pages');
+    zone.innerHTML = '<div style="color:#fff;">Chargement…</div>';
+    document.getElementById('lv-visionneuse').style.display = 'block';
+    lvUrlsBlob.splice(0).forEach(u => URL.revokeObjectURL(u));
+    const morceaux = [];
+    for (let n = 1; n <= nbPages; n++) {
+      try {
+        const r = await fetch(`${API_URL}/lettres-voiture/${id}/page/${n}`, { headers: { 'Authorization': `Bearer ${authToken}` } });
+        if (!r.ok) throw new Error();
+        const url = URL.createObjectURL(await r.blob()); lvUrlsBlob.push(url);
+        morceaux.push(`<img src="${url}" style="width:100%; background:#fff; border-radius:6px; margin-bottom:14px; display:block;" alt="Page ${n}">`);
+      } catch (e) { morceaux.push(`<div style="color:#fff; margin-bottom:14px;">Page ${n} introuvable sur le serveur.</div>`); }
+    }
+    zone.innerHTML = morceaux.join('');
+  }
+  document.getElementById('lv-visionneuse-fermer').addEventListener('click', () => { document.getElementById('lv-visionneuse').style.display = 'none'; lvUrlsBlob.splice(0).forEach(u => URL.revokeObjectURL(u)); });
+  document.getElementById('lv-visionneuse-pdf').addEventListener('click', () => { if (lvIdOuvert) telechargerFichierApi(`/lettres-voiture/${lvIdOuvert}/pdf`, 'lettre_de_voiture.pdf'); });
 </script>
 
   </div>
