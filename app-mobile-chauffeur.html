@@ -536,7 +536,7 @@
               <div class="field"><label>Client / n° (facultatif)</label><input type="text" id="lv-note" placeholder="ex. Leclerc Limoges"></div>
             </div>
             <label style="display:flex; gap:8px; align-items:center; font-size:13px; color:var(--text-dim); margin-bottom:10px;">
-              <input type="checkbox" id="lv-recadrer" checked style="width:auto;"> Recadrer sur la feuille (je vérifie les 4 coins)
+              <input type="checkbox" id="lv-recadrer" checked style="width:auto;"> Recadrer automatiquement sur la feuille
             </label>
             <div class="field"><label>Rendu du scan</label>
               <select id="lv-mode"><option value="couleur">Couleur, sans ombres (recommandé)</option><option value="nb">Noir et blanc net</option><option value="brut">Photo brute</option></select></div>
@@ -1854,80 +1854,132 @@
       } }
     return out;
   }
-  // --- Recadrage automatique : repère la feuille (zone claire la plus grande), trouve ses 4 coins,
-  // redresse la perspective et jette tout ce qui est autour. Renvoie null si la feuille n'est pas nette.
+  // --- Recadrage automatique : repère la feuille par plusieurs méthodes, garde celle dont le cadre
+  // longe le mieux de vrais bords, et renvoie les 4 coins (ou null si rien de fiable).
   function lvDetecterPage(canvas) {
     const W = canvas.width, H = canvas.height;
-    const sc = 320 / Math.max(W, H);
+    const sc = 480 / Math.max(W, H);
     const sw = Math.max(16, Math.round(W * sc)), sh = Math.max(16, Math.round(H * sc));
+    const n = sw * sh;
     const petit = document.createElement('canvas'); petit.width = sw; petit.height = sh;
     const pctx = petit.getContext('2d', { willReadFrequently: true });
+    pctx.imageSmoothingQuality = 'high';
     pctx.drawImage(canvas, 0, 0, sw, sh);
     const pp = pctx.getImageData(0, 0, sw, sh).data;
-    let gris = new Uint8Array(sw * sh);
-    for (let i = 0; i < sw * sh; i++) gris[i] = (pp[i * 4] * 0.299 + pp[i * 4 + 1] * 0.587 + pp[i * 4 + 2] * 0.114) | 0;
-    gris = lvFlou(gris, sw, sh, 2);
-    // Seuil d'Otsu : sépare « feuille claire » et « fond plus sombre »
-    const histo = new Float64Array(256);
-    for (let i = 0; i < gris.length; i++) histo[gris[i]]++;
-    let somme = 0; for (let v = 0; v < 256; v++) somme += v * histo[v];
-    let sB = 0, wB = 0, meilleur = 0, seuil = 128; const n = gris.length;
-    for (let v = 0; v < 256; v++) {
-      wB += histo[v]; if (!wB) continue; const wF = n - wB; if (!wF) break;
-      sB += v * histo[v]; const mB = sB / wB, mF = (somme - sB) / wF;
-      const inter = wB * wF * (mB - mF) * (mB - mF);
-      if (inter > meilleur) { meilleur = inter; seuil = v; }
+    let gris0 = new Uint8Array(n);
+    for (let i = 0; i < n; i++) gris0[i] = (pp[i * 4] * 0.299 + pp[i * 4 + 1] * 0.587 + pp[i * 4 + 2] * 0.114) | 0;
+    // « Fermeture » : efface le texte et les tampons (traits fins sombres) pour ne garder que le papier et ses vrais bords
+    const dilate = lvFiltreMax(gris0, sw, sh, 3);
+    const dilateInv = new Uint8Array(n); for (let i = 0; i < n; i++) dilateInv[i] = 255 - dilate[i];
+    const ferme = lvFiltreMax(dilateInv, sw, sh, 3); for (let i = 0; i < n; i++) ferme[i] = 255 - ferme[i];
+    const gris = lvFlou(ferme, sw, sh, 1);            // image sans texte, légèrement lissée
+    const grisFlou = lvFlou(ferme, sw, sh, 2);        // lissage plus fort pour le seuil de luminosité
+    // Gradient de Sobel (force des bords)
+    const grad = new Float32Array(n);
+    for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++) {
+      const i = y * sw + x;
+      const gx = -gris[i - sw - 1] - 2 * gris[i - 1] - gris[i + sw - 1] + gris[i - sw + 1] + 2 * gris[i + 1] + gris[i + sw + 1];
+      const gy = -gris[i - sw - 1] - 2 * gris[i - sw] - gris[i - sw + 1] + gris[i + sw - 1] + 2 * gris[i + sw] + gris[i + sw + 1];
+      grad[i] = Math.hypot(gx, gy) / 4;
     }
-    const masque = new Uint8Array(n);
-    let clairs = 0; for (let i = 0; i < n; i++) if (gris[i] > seuil) { masque[i] = 1; clairs++; }
-    if (clairs > n * 0.93 || clairs < n * 0.15) return null;   // pas de contraste net entre feuille et fond
-    // Plus grande zone claire d'un seul tenant
-    const etiquette = new Int32Array(n); const pile = new Int32Array(n);
-    let meilleurId = 0, meilleureTaille = 0, id = 0;
-    for (let d = 0; d < n; d++) {
-      if (!masque[d] || etiquette[d]) continue;
-      id++; let top = 0, taille = 0; pile[top++] = d; etiquette[d] = id;
+    // Remplit les trous d'un masque (texte, tampons...) : tout ce qui n'est pas relié au bord de l'image devient « dedans »
+    function remplir(masque) {
+      const dehors = new Uint8Array(n); const pile = new Int32Array(n); let top = 0;
+      const pousser = (i) => { if (!masque[i] && !dehors[i]) { dehors[i] = 1; pile[top++] = i; } };
+      for (let x = 0; x < sw; x++) { pousser(x); pousser((sh - 1) * sw + x); }
+      for (let y = 0; y < sh; y++) { pousser(y * sw); pousser(y * sw + sw - 1); }
       while (top) {
-        const c = pile[--top]; taille++;
-        const x = c % sw, y = (c / sw) | 0;
-        if (x > 0 && masque[c - 1] && !etiquette[c - 1]) { etiquette[c - 1] = id; pile[top++] = c - 1; }
-        if (x < sw - 1 && masque[c + 1] && !etiquette[c + 1]) { etiquette[c + 1] = id; pile[top++] = c + 1; }
-        if (y > 0 && masque[c - sw] && !etiquette[c - sw]) { etiquette[c - sw] = id; pile[top++] = c - sw; }
-        if (y < sh - 1 && masque[c + sw] && !etiquette[c + sw]) { etiquette[c + sw] = id; pile[top++] = c + sw; }
+        const c = pile[--top]; const x = c % sw, y = (c / sw) | 0;
+        if (x > 0) pousser(c - 1); if (x < sw - 1) pousser(c + 1); if (y > 0) pousser(c - sw); if (y < sh - 1) pousser(c + sw);
       }
-      if (taille > meilleureTaille) { meilleureTaille = taille; meilleurId = id; }
+      const rempli = new Uint8Array(n); let taille = 0;
+      for (let i = 0; i < n; i++) if (!dehors[i]) { rempli[i] = 1; taille++; }
+      return { masque: rempli, taille };
     }
-    if (meilleureTaille < n * 0.15) return null;
-    // Les 4 coins = points extrêmes de la zone
-    let tl = null, tr = null, br = null, bl = null, vTl = 1e9, vBr = -1e9, vTr = -1e9, vBl = 1e9;
-    for (let i = 0; i < n; i++) {
-      if (etiquette[i] !== meilleurId) continue;
-      const x = i % sw, y = (i / sw) | 0;
-      if (x + y < vTl) { vTl = x + y; tl = [x, y]; }
-      if (x + y > vBr) { vBr = x + y; br = [x, y]; }
-      if (x - y > vTr) { vTr = x - y; tr = [x, y]; }
-      if (x - y < vBl) { vBl = x - y; bl = [x, y]; }
-    }
-    const quad = [tl, tr, br, bl];
-    let aire = 0; for (let i = 0; i < 4; i++) { const a = quad[i], b = quad[(i + 1) % 4]; aire += a[0] * b[1] - b[0] * a[1]; }
-    aire = Math.abs(aire) / 2;
-    if (aire < n * 0.2 || meilleureTaille / aire < 0.88) return null;   // forme qui n'a pas l'air d'une feuille
-    // Chaque côté du quadrilatère doit réellement longer la feuille (sinon un objet collé a faussé les coins)
-    for (let k = 0; k < 4; k++) {
-      const A = quad[k], B = quad[(k + 1) % 4];
-      for (const t of [0.25, 0.5, 0.75]) {
-        const px = Math.round(A[0] + (B[0] - A[0]) * t), py = Math.round(A[1] + (B[1] - A[1]) * t);
-        let trouve = false;
-        for (let dy = -4; dy <= 4 && !trouve; dy++) for (let dx = -4; dx <= 4; dx++) {
-          const x = px + dx, y = py + dy;
-          if (x >= 0 && x < sw && y >= 0 && y < sh && etiquette[y * sw + x] === meilleurId) { trouve = true; break; }
+    // Plus grande zone d'un masque, d'un seul tenant
+    function plusGrandeZone(masque) {
+      const etiquette = new Int32Array(n); const pile = new Int32Array(n);
+      let meilleurId = 0, meilleureTaille = 0, id = 0;
+      for (let d = 0; d < n; d++) {
+        if (!masque[d] || etiquette[d]) continue;
+        id++; let top = 0, taille = 0; pile[top++] = d; etiquette[d] = id;
+        while (top) {
+          const c = pile[--top]; taille++; const x = c % sw, y = (c / sw) | 0;
+          if (x > 0 && masque[c - 1] && !etiquette[c - 1]) { etiquette[c - 1] = id; pile[top++] = c - 1; }
+          if (x < sw - 1 && masque[c + 1] && !etiquette[c + 1]) { etiquette[c + 1] = id; pile[top++] = c + 1; }
+          if (y > 0 && masque[c - sw] && !etiquette[c - sw]) { etiquette[c - sw] = id; pile[top++] = c - sw; }
+          if (y < sh - 1 && masque[c + sw] && !etiquette[c + sw]) { etiquette[c + sw] = id; pile[top++] = c + sw; }
         }
-        if (!trouve) return null;
+        if (taille > meilleureTaille) { meilleureTaille = taille; meilleurId = id; }
       }
+      const sortie = new Uint8Array(n);
+      for (let i = 0; i < n; i++) if (etiquette[i] === meilleurId) sortie[i] = 1;
+      return { masque: sortie, taille: meilleureTaille };
     }
-    // Léger recul vers l'intérieur pour ne garder aucun bord du fond
-    const cx = (tl[0] + tr[0] + br[0] + bl[0]) / 4, cy = (tl[1] + tr[1] + br[1] + bl[1]) / 4;
-    return quad.map(([x, y]) => [(x + (cx - x) * 0.012 + 0.5) / sw * W, (y + (cy - y) * 0.012 + 0.5) / sh * H]);
+    // Quadrilatère à partir d'une zone : points extrêmes, puis contrôles de forme et de bords
+    function evaluer(zone) {
+      if (!zone || zone.taille < n * 0.18 || zone.taille > n * 0.985) return null;
+      const m = zone.masque; let tl = null, tr = null, br = null, bl = null, vTl = 1e9, vBr = -1e9, vTr = -1e9, vBl = 1e9;
+      for (let i = 0; i < n; i++) {
+        if (!m[i]) continue; const x = i % sw, y = (i / sw) | 0;
+        if (x + y < vTl) { vTl = x + y; tl = [x, y]; } if (x + y > vBr) { vBr = x + y; br = [x, y]; }
+        if (x - y > vTr) { vTr = x - y; tr = [x, y]; } if (x - y < vBl) { vBl = x - y; bl = [x, y]; }
+      }
+      const quad = [tl, tr, br, bl];
+      let aire = 0; for (let i = 0; i < 4; i++) { const a = quad[i], b = quad[(i + 1) % 4]; aire += a[0] * b[1] - b[0] * a[1]; }
+      aire = Math.abs(aire) / 2;
+      if (aire < n * 0.18 || zone.taille / aire < 0.9) return null;
+      // Chaque côté doit longer un vrai bord (fort changement de luminosité juste à côté)
+      let somme = 0, pire = 1;
+      for (let k = 0; k < 4; k++) {
+        const A = quad[k], B = quad[(k + 1) % 4]; const L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 20) return null;
+        const nx = (B[1] - A[1]) / L, ny = -(B[0] - A[0]) / L; let ok = 0; const N = 40;
+        for (let j = 0; j < N; j++) {
+          const t = 0.06 + 0.88 * j / (N - 1); const bx = A[0] + (B[0] - A[0]) * t, by = A[1] + (B[1] - A[1]) * t;
+          let fort = false;
+          for (let d = -5; d <= 5 && !fort; d++) {
+            const x = Math.round(bx + nx * d), y = Math.round(by + ny * d);
+            if (x > 0 && x < sw - 1 && y > 0 && y < sh - 1 && grad[y * sw + x] > 9) fort = true;
+          }
+          if (fort) ok++;
+        }
+        const f = ok / N; somme += f; if (f < pire) pire = f;
+      }
+      const score = somme / 4;
+      if (pire < 0.55 || score < 0.7) return null;
+      return { quad, score: score + aire / n * 0.15 };
+    }
+    const candidats = [];
+    // Méthode 1 : zone claire (seuil d'Otsu) — feuille claire sur fond plus sombre
+    { const histo = new Float64Array(256); for (let i = 0; i < n; i++) histo[grisFlou[i]]++;
+      let somme = 0; for (let v = 0; v < 256; v++) somme += v * histo[v];
+      let sB = 0, wB = 0, best = 0, seuil = 128;
+      for (let v = 0; v < 256; v++) { wB += histo[v]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += v * histo[v];
+        const mB = sB / wB, mF = (somme - sB) / wF, inter = wB * wF * (mB - mF) * (mB - mF); if (inter > best) { best = inter; seuil = v; } }
+      const m = new Uint8Array(n); for (let i = 0; i < n; i++) if (grisFlou[i] > seuil) m[i] = 1;
+      candidats.push(evaluer(remplir(plusGrandeZone(m).masque)));
+      const inv = new Uint8Array(n); for (let i = 0; i < n; i++) inv[i] = m[i] ? 0 : 1;   // feuille plus sombre que le fond
+      candidats.push(evaluer(remplir(plusGrandeZone(inv).masque))); }
+    // Méthode 2 : on part du centre de l'image et on s'étend tant qu'il n'y a pas de bord net (feuille = zone « lisse »)
+    for (const seuilBord of [4, 6, 9, 13, 18]) {
+      const m = new Uint8Array(n); const pile = new Int32Array(n); let top = 0;
+      const graines = [[0.5, 0.5], [0.5, 0.4], [0.5, 0.6], [0.4, 0.5], [0.6, 0.5]];
+      for (const [fx, fy] of graines) { const i = Math.round(fy * sh) * sw + Math.round(fx * sw); if (!m[i] && grad[i] < seuilBord) { m[i] = 1; pile[top++] = i; } }
+      while (top) {
+        const c = pile[--top]; const x = c % sw, y = (c / sw) | 0;
+        if (x > 1 && !m[c - 1] && grad[c - 1] < seuilBord) { m[c - 1] = 1; pile[top++] = c - 1; }
+        if (x < sw - 2 && !m[c + 1] && grad[c + 1] < seuilBord) { m[c + 1] = 1; pile[top++] = c + 1; }
+        if (y > 1 && !m[c - sw] && grad[c - sw] < seuilBord) { m[c - sw] = 1; pile[top++] = c - sw; }
+        if (y < sh - 2 && !m[c + sw] && grad[c + sw] < seuilBord) { m[c + sw] = 1; pile[top++] = c + sw; }
+      }
+      candidats.push(evaluer(remplir(m)));
+    }
+    let meilleur = null;
+    for (const c of candidats) if (c && (!meilleur || c.score > meilleur.score)) meilleur = c;
+    if (!meilleur) return null;
+    const q = meilleur.quad;
+    const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+    return q.map(([x, y]) => [(x + (cx - x) * 0.006 + 0.5) / sw * W, (y + (cy - y) * 0.006 + 0.5) / sh * H]);
   }
 
   function lvRedresser(canvas, quad) {
@@ -2069,7 +2121,8 @@
         if (recadrer) {
           let detection = null;
           try { detection = lvDetecterPage(canvas); } catch (e) { detection = null; }
-          const choix = await lvEditeurCadre(canvas, detection);
+          // Détection réussie : tout est automatique. Sinon (feuille introuvable), l'écran de cadrage manuel s'ouvre.
+          const choix = detection ? { canvas, quad: detection, auto: true } : await lvEditeurCadre(canvas, null);
           if (choix === 'annule') { reject(new Error('annule')); return; }
           canvas = choix.canvas; ctx = canvas.getContext('2d', { willReadFrequently: true });
           if (choix.quad) {
