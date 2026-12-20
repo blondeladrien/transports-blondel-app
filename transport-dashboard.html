@@ -5486,20 +5486,33 @@
       });
       const lignesAAfficher = [];
       Object.values(parVehicule).forEach(liste => {
-        liste.sort((a, b) => (a.kilometrage || 0) - (b.kilometrage || 0));
-        liste.forEach((p, idx) => {
-          let consoValeur = '';
-          let consoTexte = '— (référence)';
-          if (idx > 0) {
-            const precedent = liste[idx - 1];
-            const deltaKm = (p.kilometrage || 0) - (precedent.kilometrage || 0);
-            if (deltaKm > 0 && p.litres) {
-              const conso = (p.litres / deltaKm) * 100;
-              consoValeur = conso.toFixed(1);
-              consoTexte = conso.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' L/100km';
+        liste.sort((a, b) => (a.kilometrage || 0) - (b.kilometrage || 0) || a.id - b.id);
+        // Plusieurs tickets au même arrêt (même kilométrage, à 5 km près) = un seul plein pour le calcul de la conso :
+        // on additionne leurs litres, puis on divise par les km parcourus depuis l'arrêt précédent.
+        const arrets = [];
+        liste.forEach(p => {
+          const km = p.kilometrage || 0;
+          const dernier = arrets[arrets.length - 1];
+          if (dernier && km > 0 && km - dernier.km <= 5) { dernier.pleins.push(p); dernier.km = Math.max(dernier.km, km); }
+          else arrets.push({ km, pleins: [p] });
+        });
+        arrets.forEach((arret, i) => {
+          const litresArret = arret.pleins.reduce((t, p) => t + (p.litres || 0), 0);
+          const delta = i > 0 ? arret.km - arrets[i - 1].km : 0;
+          const conso = (i > 0 && delta > 0 && litresArret > 0) ? (litresArret / delta) * 100 : null;
+          const valeur = conso != null ? conso.toFixed(1) : '';
+          const texteConso = conso != null ? conso.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' L/100km' : (i === 0 ? '— (référence)' : '—');
+          const total = litresArret.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+          arret.pleins.forEach((p, k) => {
+            const dernierDuGroupe = k === arret.pleins.length - 1;
+            let consoTexte = texteConso;
+            if (arret.pleins.length > 1) {
+              consoTexte = dernierDuGroupe
+                ? `${texteConso}<br><span style="font-size:11px; color:var(--text-dim);">${arret.pleins.length} tickets, ${total} L au total</span>`
+                : `<span style="font-size:11px; color:var(--text-dim);">↳ compté avec le plein suivant<br>(${total} L au total)</span>`;
             }
-          }
-          lignesAAfficher.push({ p, consoValeur, consoTexte });
+            lignesAAfficher.push({ p, consoValeur: valeur, consoTexte });
+          });
         });
       });
       // Réaffiche du plus récent au plus ancien, comme avant
@@ -5966,6 +5979,7 @@
     updateConsoSummary();
     updateConsoSummaryChauffeur();
     afficherTICPE();
+    if (resultatPleinApi) chargerPleinsReels();   // recalcul exact (plusieurs tickets au même arrêt)
 
     document.getElementById('plein-date').value = '';
     document.getElementById('plein-paiement').value = '';
