@@ -2362,6 +2362,30 @@
     return nv;
   }
 
+  // Envoie la photo brute au serveur, qui renvoie la feuille détourée, redressée et nettoyée (OpenCV)
+  async function lvTraiterSurServeur(canvas, mode, recadrer) {
+    const r = Math.min(1, 3200 / Math.max(canvas.width, canvas.height));
+    let source = canvas;
+    if (r < 1) { source = document.createElement('canvas'); source.width = Math.round(canvas.width * r); source.height = Math.round(canvas.height * r); source.getContext('2d').drawImage(canvas, 0, 0, source.width, source.height); }
+    const envoi = await new Promise(ok => source.toBlob(ok, 'image/jpeg', 0.9));
+    if (!envoi) return null;
+    const formulaire = new FormData();
+    formulaire.append('photo', envoi, 'photo.jpg'); formulaire.append('mode', mode); formulaire.append('recadrer', recadrer ? '1' : '0');
+    const reponse = await fetchAvecDelai(`${API_URL}/lettres-voiture/apercu`, { method: 'POST', headers: { 'Authorization': `Bearer ${authToken}` }, body: formulaire }, 60000);
+    if (!reponse.ok) return null;
+    const blob = await reponse.blob();
+    if (!blob || !blob.size) return null;
+    const recadree = reponse.headers.get('X-Recadree') === '1';
+    const u = URL.createObjectURL(blob);
+    const apercu = await new Promise((ok, ko) => {
+      const im = new Image();
+      im.onload = () => { const v = document.createElement('canvas'); const vr = 200 / Math.max(im.naturalWidth, im.naturalHeight); v.width = Math.round(im.naturalWidth * vr); v.height = Math.round(im.naturalHeight * vr); v.getContext('2d').drawImage(im, 0, 0, v.width, v.height); URL.revokeObjectURL(u); ok(v.toDataURL('image/jpeg', 0.7)); };
+      im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('aperçu')); };
+      im.src = u;
+    });
+    return { blob, recadree, apercu };
+  }
+
   // mode : 'nb' (noir et blanc net), 'couleur' (couleurs conservées, ombres retirées), 'brut' (photo telle quelle)
   function lvTraiterImage(fichier, mode, recadrer, forcerManuel) {
     return new Promise((resolve, reject) => {
@@ -2376,6 +2400,13 @@
         ctx.drawImage(img, 0, 0, W0, H0);
         URL.revokeObjectURL(url);
         let recadree = false;
+        // 1) Traitement par le serveur (OpenCV) : détourage, redressement, ombres. En cas d'échec réseau, on retombe sur le traitement du téléphone ci-dessous.
+        if (!forcerManuel && authToken) {
+          try {
+            const rep = await lvTraiterSurServeur(canvas, mode, recadrer);
+            if (rep) { resolve({ blob: rep.blob, recadree: rep.recadree, fichier, apercu: rep.apercu }); return; }
+          } catch (e) { /* repli local */ }
+        }
         if (recadrer) {
           let detection = null;
           try { detection = lvDetecterPage(canvas); } catch (e) { detection = null; }
