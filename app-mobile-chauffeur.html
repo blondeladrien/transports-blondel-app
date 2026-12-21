@@ -2356,7 +2356,7 @@
   }
 
   // mode : 'nb' (noir et blanc net), 'couleur' (couleurs conservées, ombres retirées), 'brut' (photo telle quelle)
-  function lvTraiterImage(fichier, mode, recadrer) {
+  function lvTraiterImage(fichier, mode, recadrer, forcerManuel) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(fichier);
       const img = new Image();
@@ -2372,8 +2372,9 @@
         if (recadrer) {
           let detection = null;
           try { detection = lvDetecterPage(canvas); } catch (e) { detection = null; }
-          // Détection réussie : tout est automatique. Sinon (feuille introuvable), l'écran de cadrage manuel s'ouvre.
-          const choix = detection ? { canvas, quad: detection, auto: true } : await lvEditeurCadre(canvas, null);
+          // Tout est automatique. L'écran de cadrage manuel ne s'ouvre que si le chauffeur touche « Recadrer » sur la miniature.
+          // Si la feuille n'est pas repérée, on garde la photo entière, nettoyée sur les bords.
+          const choix = forcerManuel ? await lvEditeurCadre(canvas, detection) : { canvas, quad: detection, auto: true };
           if (choix === 'annule') { reject(new Error('annule')); return; }
           canvas = choix.canvas; ctx = canvas.getContext('2d', { willReadFrequently: true });
           if (choix.quad) {
@@ -2381,6 +2382,8 @@
               const redresse = lvRedresser(canvas, choix.quad);
               if (redresse) { canvas = lvNettoyerContours(lvRognerBords(redresse)); ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
             } catch (e) { /* on garde la photo entière */ }
+          } else {
+            try { canvas = lvNettoyerContours(lvRognerBords(canvas)); ctx = canvas.getContext('2d', { willReadFrequently: true }); } catch (e) { /* photo entière */ }
           }
         }
         const W = canvas.width, H = canvas.height;
@@ -2388,7 +2391,7 @@
         const vignette = document.createElement('canvas'); const vr = 200 / Math.max(canvas.width, canvas.height);
         vignette.width = Math.round(canvas.width * vr); vignette.height = Math.round(canvas.height * vr);
         vignette.getContext('2d').drawImage(canvas, 0, 0, vignette.width, vignette.height);
-        canvas.toBlob((blob) => blob ? resolve({ blob, recadree, apercu: vignette.toDataURL('image/jpeg', 0.7) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.88);
+        canvas.toBlob((blob) => blob ? resolve({ blob, recadree, fichier, apercu: vignette.toDataURL('image/jpeg', 0.7) }) : reject(new Error('Image illisible')), 'image/jpeg', 0.88);
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
       img.src = url;
@@ -2401,11 +2404,18 @@
       <div style="position:relative; width:78px;">
         <img src="${p.apercu}" style="width:78px; height:104px; object-fit:cover; border-radius:6px; border:1px solid var(--line);" alt="Page ${i + 1}">
         <button data-lv-suppr="${i}" style="position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:50%; border:none; background:#d64545; color:#fff; font-size:12px; cursor:pointer;">✕</button>
-        <div style="text-align:center; font-size:11px; color:var(--text-dim);">Page ${i + 1}${p.recadree === false ? '<br>non recadrée' : ''}</div>
+        <div style="text-align:center; font-size:11px; color:var(--text-dim);">Page ${i + 1}</div>
+        <button data-lv-recadrer="${i}" style="width:100%; margin-top:3px; padding:4px 0; border-radius:6px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); font-size:11px; cursor:pointer;">✂ Recadrer</button>
       </div>`).join('');
     zone.querySelectorAll('[data-lv-suppr]').forEach(b => b.addEventListener('click', () => {
       lvPages.splice(parseInt(b.dataset.lvSuppr, 10), 1);
       lvAfficherPages();
+    }));
+    zone.querySelectorAll('[data-lv-recadrer]').forEach(b => b.addEventListener('click', async () => {
+      const i = parseInt(b.dataset.lvRecadrer, 10), p = lvPages[i];
+      if (!p || !p.fichier) return;
+      try { lvPages[i] = await lvTraiterImage(p.fichier, document.getElementById('lv-mode').value, true, true); lvAfficherPages(); }
+      catch (e) { if (!e || e.message !== 'annule') showBanner('⚠️ Recadrage impossible, réessayez.'); }
     }));
     document.getElementById('lv-formulaire').style.display = lvPages.length ? 'block' : 'none';
     document.getElementById('lv-btn-photo').textContent = lvPages.length ? '📷 Ajouter une page' : '📷 Scanner une page';
