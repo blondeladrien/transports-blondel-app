@@ -2284,6 +2284,29 @@
     const resultat = {};
     for (const nom in cotes) {
       const { n, m, at } = cotes[nom]; const max = Math.round(m * 0.15);
+      // Recherche directe de la meilleure droite de bord : papier clair et régulier d'un côté, autre chose (bois, bureau, objets) de l'autre.
+      // Robuste aux textures : on cumule le long de chaque ligne et on teste toutes les positions/inclinaisons plausibles.
+      {
+        const Wn = Math.max(6, Math.round(m * 0.03)), L = max + Wn + 2;
+        const pre = new Int32Array(n * (L + 1));
+        for (let c = 0; c < n; c++) for (let q = 0; q < L; q++) pre[c * (L + 1) + q + 1] = pre[c * (L + 1) + q] + (q < m ? papier[at(c, q)] : 1);
+        let meilleur = -1, ma = 0, ms = 0; const essais = [];
+        for (let sl = -0.045; sl <= 0.0451; sl += 0.005) for (let a = Math.max(2, Math.round(m * 0.012)); a <= max; a++) {
+          let ti = 0, to = 0, nn = 0;
+          for (let c = 0; c < n; c += 2) {
+            const q = Math.round(a + sl * (c - n / 2)); if (q < 1 || q > max) continue;
+            const o = c * (L + 1), q0 = 0;
+            ti += (pre[o + q + Wn] - pre[o + q]) / Wn; to += (pre[o + q] - pre[o + q0]) / (q - q0); nn++;
+          }
+          // un vrai bord de feuille : dedans = presque tout du papier ; dehors = presque rien (sinon c'est juste du contenu de la page)
+          const sc2 = nn > n * 0.25 && ti / nn >= 0.3 && to / nn <= 0.15 ? ti / nn - to / nn : -1;
+          essais.push([sc2, a, sl]);
+          if (sc2 > meilleur) { meilleur = sc2; ma = a; ms = sl; }
+        }
+        // le texte imprimé près du bord (titre, cadre) abaisse le score du vrai bord : on prend le bord le plus extérieur presque aussi bon
+        if (meilleur >= 0.25) { let mn = ma; const s0 = ms; for (const [sc2, a, sl] of essais) if (Math.abs(sl - s0) < 0.0075 && sc2 >= Math.max(0.22, 0.6 * meilleur) && a < mn) mn = a; ma = mn; }
+        if (meilleur >= 0.25) { resultat[nom] = { pente: ms, ord: ma - ms * n / 2 }; continue; }
+      }
       const pts = [];                                  // points [position le long du bord, distance du papier]
       for (let c = 0; c < n; c++) {
         let e = -1;
