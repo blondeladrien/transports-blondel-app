@@ -526,7 +526,7 @@
         </div>
         <div class="card" id="carte-lettres-voiture">
           <div class="card-title">Lettres de voiture</div>
-          <div class="file-name" style="margin-bottom:10px;">Photographiez votre lettre de voiture (une photo par page). Elle est envoyée directement au modérateur.</div>
+          <div class="file-name" style="margin-bottom:10px;">Photographiez votre lettre de voiture (une photo par page). Elle est envoyée directement au modérateur.<br>Pour un rendu net : <b>sans flash</b>, feuille posée à plat sur une table, bien éclairée, en entier dans la photo.</div>
           <input type="file" id="lv-camera" accept="image/*" capture="environment" style="display:none;">
           <input type="file" id="lv-galerie" accept="image/*" multiple style="display:none;">
           <div id="lv-pages" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;"></div>
@@ -2145,9 +2145,9 @@
   // Supprime ombres, reflets et dominante de couleur : chaque couleur est divisée par le fond de la page
   // estimé localement (« fermeture » : efface le texte mais garde exactement les bords d'ombre).
   function lvFondCanal(canal, sw, sh) {
-    const dil = lvFiltreMax(canal, sw, sh, 3);
+    const dil = lvFiltreMax(canal, sw, sh, 6);
     const inv = new Uint8Array(sw * sh); for (let i = 0; i < inv.length; i++) inv[i] = 255 - dil[i];
-    const ero = lvFiltreMax(inv, sw, sh, 3); for (let i = 0; i < ero.length; i++) ero[i] = 255 - ero[i];
+    const ero = lvFiltreMax(inv, sw, sh, 6); for (let i = 0; i < ero.length; i++) ero[i] = 255 - ero[i];
     return lvFlou(ero, sw, sh, 1);
   }
   function lvNettoyerScan(canvas, mode) {
@@ -2176,7 +2176,7 @@
     gctx.imageSmoothingEnabled = true; gctx.imageSmoothingQuality = 'high'; gctx.drawImage(fc, 0, 0, W, H);
     const bg = gctx.getImageData(0, 0, W, H).data;
     const gamma = new Uint8Array(256);
-    for (let v = 0; v < 256; v++) gamma[v] = Math.round(255 * Math.pow(v / 255, mode === 'nb' ? 1.5 : 1.25));
+    for (let v = 0; v < 256; v++) gamma[v] = Math.round(255 * Math.pow(v / 255, mode === 'nb' ? 1.6 : 1.7));
     for (let i = 0; i < px.length; i += 4) {
       if (mode === 'nb') {
         const b = Math.max(40, bg[i]);
@@ -2186,9 +2186,12 @@
       } else {
         for (let c = 0; c < 3; c++) {
           const b = Math.max(40, bg[i + c]);
-          const v = px[i + c] / b / 0.86 * 255;
+          const v = px[i + c] / b / 0.93 * 255;
           px[i + c] = gamma[v > 255 ? 255 : v < 0 ? 0 : Math.round(v)];
         }
+        // couleurs plus vives (bandeaux bleus, stylo) : on éloigne chaque couleur du gris de même luminosité
+        const Y = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+        for (let c = 0; c < 3; c++) { const o = Y + 1.45 * (px[i + c] - Y); px[i + c] = o > 255 ? 255 : o < 0 ? 0 : o; }
       }
     }
     // Netteté : léger « masque flou » pour redonner du piqué au texte après redressement
@@ -2233,6 +2236,102 @@
     return nv;
   }
 
+  // Efface ce qui dépasse encore de la feuille après le redressement (bureau, objets, reflets) sur les 4 côtés.
+  // Pour chaque côté, on repère où commence réellement le papier, on ajuste une droite (le bord de la feuille),
+  // on peint en blanc tout ce qui est au-delà puis on rogne.
+  function lvNettoyerContours(canvas) {
+    const W = canvas.width, H = canvas.height;
+    const sc = Math.min(1, 500 / Math.max(W, H)); const sw = Math.max(40, Math.round(W * sc)), sh = Math.max(40, Math.round(H * sc));
+    const pc = document.createElement('canvas'); pc.width = sw; pc.height = sh;
+    const pctx = pc.getContext('2d', { willReadFrequently: true }); pctx.imageSmoothingQuality = 'high'; pctx.drawImage(canvas, 0, 0, sw, sh);
+    const d = pctx.getImageData(0, 0, sw, sh).data;
+    const centre = [];
+    for (let y = Math.round(sh * 0.2); y < sh * 0.8; y += 2) for (let x = Math.round(sw * 0.2); x < sw * 0.8; x += 2) { const i = (y * sw + x) * 4; centre.push(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114); }
+    centre.sort((a, b) => a - b);
+    const P = centre[Math.floor(centre.length * 0.8)];   // blanc du papier
+    if (!(P > 60)) return canvas;
+    // Teinte du papier (ex. légèrement chaude sous une lampe) : médiane des pixels les plus clairs du centre
+    const tr = [], tg = [], tb = [];
+    for (let y = Math.round(sh * 0.2); y < sh * 0.8; y += 2) for (let x = Math.round(sw * 0.2); x < sw * 0.8; x += 2) {
+      const i = (y * sw + x) * 4, L = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      if (L >= P * 0.9) { tr.push(d[i] / L); tg.push(d[i + 1] / L); tb.push(d[i + 2] / L); }
+    }
+    const med = (t) => { t.sort((a, b) => a - b); return t.length ? t[t.length >> 1] : 1; };
+    const tR = med(tr), tG = med(tg), tB = med(tb);
+    // luminance (pour la régularité locale)
+    const lum = new Float32Array(sw * sh); for (let k = 0, i = 0; k < sw * sh; k++, i += 4) lum[k] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    // papier = clair, de la même teinte que la feuille (ou bleuté : bandeaux imprimés) et régulier (le bureau, les objets, les reflets sont texturés)
+    const papier = new Uint8Array(sw * sh);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      const k = y * sw + x, i = k * 4, r = d[i], g = d[i + 1], b = d[i + 2], L = lum[k];
+      if (L <= 0.5 * P) continue;
+      const tint = Math.max(Math.abs(r / L - tR), Math.abs(g / L - tG), Math.abs(b / L - tB));
+      const bleute = b > r + 25 && b >= g - 5;
+      if (tint > 0.07 && !bleute) continue;
+      const xa = Math.max(0, x - 3), xb = Math.min(sw - 1, x + 3), ya = Math.max(0, y - 3), yb = Math.min(sh - 1, y + 3);
+      const grad = Math.abs(lum[y * sw + xb] - lum[y * sw + xa]) + Math.abs(lum[yb * sw + x] - lum[ya * sw + x]);
+      if (grad > 0.16 * P) continue;
+      papier[k] = 1;
+    }
+    const K = 6;
+    // cote(c, pos) : le pixel à la distance « pos » du bord d'un côté, sur la ligne/colonne c
+    const cotes = {
+      gauche: { n: sh, m: sw, at: (c, p) => c * sw + p },
+      droite: { n: sh, m: sw, at: (c, p) => c * sw + (sw - 1 - p) },
+      haut:   { n: sw, m: sh, at: (c, p) => p * sw + c },
+      bas:    { n: sw, m: sh, at: (c, p) => (sh - 1 - p) * sw + c },
+    };
+    const resultat = {};
+    for (const nom in cotes) {
+      const { n, m, at } = cotes[nom]; const max = Math.round(m * 0.15);
+      const pts = [];                                  // points [position le long du bord, distance du papier]
+      for (let c = 0; c < n; c++) {
+        let e = -1;
+        for (let p = 0; p + K <= max + K; p++) { let ok = true; for (let q = 0; q < K; q++) if (!papier[at(c, p + q)]) { ok = false; break; } if (ok) { e = p; break; } }
+        if (e < 0) e = max;
+        if (e >= 2) { let non = 0; for (let p = 0; p < e; p++) if (!papier[at(c, p)]) non++; if (non / e < 0.75) e = 0; }   // texte près du bord : on ne touche pas
+        if (e >= 2 && e < max) pts.push([c, e]);
+      }
+      // droite du bord (Theil–Sen) si assez de lignes concernées ; sinon rien à effacer sur ce côté
+      if (pts.length < n * 0.05) { resultat[nom] = null; continue; }
+      if (pts.length < n * 0.25) {
+        // petite zone seulement (un coin, un objet) : on efface ligne par ligne, sans toucher aux bords proches du texte
+        const prof = new Float32Array(n), brut = new Float32Array(n); for (const q of pts) brut[q[0]] = q[1];
+        for (let c = 0; c < n; c++) { const f = []; for (let j = Math.max(0, c - 4); j <= Math.min(n - 1, c + 4); j++) f.push(brut[j]); f.sort((x, y) => x - y); const v = f[f.length >> 1]; prof[c] = v >= m * 0.012 ? v : 0; }
+        resultat[nom] = { prof }; continue;
+      }
+      const sub = pts.length > 160 ? pts.filter((_, i) => i % Math.ceil(pts.length / 160) === 0) : pts;
+      const pentes = []; for (let i = 0; i < sub.length; i++) for (let j = i + 1; j < sub.length; j++) if (sub[j][0] - sub[i][0] > n * 0.05) pentes.push((sub[j][1] - sub[i][1]) / (sub[j][0] - sub[i][0]));
+      pentes.sort((a, b) => a - b); const pente = pentes.length ? pentes[pentes.length >> 1] : 0;
+      const ords = sub.map(q => q[1] - pente * q[0]).sort((a, b) => a - b); const ord = ords[ords.length >> 1];
+      const mad = sub.map(q => Math.abs(q[1] - (ord + pente * q[0]))).sort((a, b) => a - b)[sub.length >> 1];
+      if (mad > Math.max(4, m * 0.02)) { resultat[nom] = null; continue; }   // bord incohérent : on n'y touche pas
+      if (ord + pente * (n / 2) < m * 0.025) { resultat[nom] = null; continue; }   // moins de 2,5 % de la largeur : trop proche du texte, on n'y touche pas
+      resultat[nom] = { pente, ord };
+    }
+    const dist = (nom, c) => { const r = resultat[nom]; if (!r) return 0; return r.prof ? Math.max(0, r.prof[c] - 1) : Math.max(0, r.ord + r.pente * c - 1); };   // en pixels réduits
+    // 1) peindre en blanc ce qui dépasse
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#ffffff';
+    for (let c = 0; c < sh; c++) {
+      const a = dist('gauche', c), b = dist('droite', c), y0 = Math.floor(c / sc), y1 = Math.ceil((c + 1) / sc);
+      if (a > 0) ctx.fillRect(0, y0, Math.ceil(a / sc), y1 - y0);
+      if (b > 0) ctx.fillRect(W - Math.ceil(b / sc), y0, Math.ceil(b / sc), y1 - y0);
+    }
+    for (let c = 0; c < sw; c++) {
+      const a = dist('haut', c), b = dist('bas', c), x0 = Math.floor(c / sc), x1 = Math.ceil((c + 1) / sc);
+      if (a > 0) ctx.fillRect(x0, 0, x1 - x0, Math.ceil(a / sc));
+      if (b > 0) ctx.fillRect(x0, H - Math.ceil(b / sc), x1 - x0, Math.ceil(b / sc));
+    }
+    // 2) rogner au plus petit retrait de chaque côté (le reste est déjà blanc)
+    const retrait = (nom, n) => { let mn = Infinity; for (let c = 0; c < n; c++) mn = Math.min(mn, dist(nom, c)); return isFinite(mn) ? mn : 0; };
+    const x0 = Math.round(retrait('gauche', sh) / sc), x1 = W - Math.round(retrait('droite', sh) / sc);
+    const y0 = Math.round(retrait('haut', sw) / sc), y1 = H - Math.round(retrait('bas', sw) / sc);
+    if (x1 - x0 < W * 0.7 || y1 - y0 < H * 0.7 || (x0 === 0 && y0 === 0 && x1 === W && y1 === H)) return canvas;
+    const nv = document.createElement('canvas'); nv.width = x1 - x0; nv.height = y1 - y0;
+    nv.getContext('2d').drawImage(canvas, x0, y0, nv.width, nv.height, 0, 0, nv.width, nv.height);
+    return nv;
+  }
+
   // mode : 'nb' (noir et blanc net), 'couleur' (couleurs conservées, ombres retirées), 'brut' (photo telle quelle)
   function lvTraiterImage(fichier, mode, recadrer) {
     return new Promise((resolve, reject) => {
@@ -2257,7 +2356,7 @@
           if (choix.quad) {
             try {
               const redresse = lvRedresser(canvas, choix.quad);
-              if (redresse) { canvas = lvRognerBords(redresse); ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
+              if (redresse) { canvas = lvNettoyerContours(lvRognerBords(redresse)); ctx = canvas.getContext('2d', { willReadFrequently: true }); recadree = true; }
             } catch (e) { /* on garde la photo entière */ }
           }
         }
