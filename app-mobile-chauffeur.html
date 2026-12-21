@@ -2273,6 +2273,13 @@
       if (grad > 0.16 * P) continue;
       papier[k] = 1;
     }
+    // « page » = papier + encre (texte noir, titres et bandeaux bleus) : tout ce qui est imprimé sur la feuille n'est jamais du décor
+    const page = new Uint8Array(papier);
+    for (let k = 0, i = 0; k < sw * sh; k++, i += 4) {
+      if (page[k]) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2], L = lum[k], chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      if ((b > r + 20 && b >= g - 8) || (L < 0.5 * P && chroma < 0.2 * P + 10)) page[k] = 1;
+    }
     const K = 6;
     // cote(c, pos) : le pixel à la distance « pos » du bord d'un côté, sur la ligne/colonne c
     const cotes = {
@@ -2288,15 +2295,15 @@
       // Robuste aux textures : on cumule le long de chaque ligne et on teste toutes les positions/inclinaisons plausibles.
       {
         const Wn = Math.max(6, Math.round(m * 0.03)), L = max + Wn + 2;
-        const pre = new Int32Array(n * (L + 1));
-        for (let c = 0; c < n; c++) for (let q = 0; q < L; q++) pre[c * (L + 1) + q + 1] = pre[c * (L + 1) + q] + (q < m ? papier[at(c, q)] : 1);
+        const pre = new Int32Array(n * (L + 1)), preP = new Int32Array(n * (L + 1));
+        for (let c = 0; c < n; c++) for (let q = 0; q < L; q++) { pre[c * (L + 1) + q + 1] = pre[c * (L + 1) + q] + (q < m ? papier[at(c, q)] : 1); preP[c * (L + 1) + q + 1] = preP[c * (L + 1) + q] + (q < m ? page[at(c, q)] : 1); }
         let meilleur = -1, ma = 0, ms = 0; const essais = [];
         for (let sl = -0.045; sl <= 0.0451; sl += 0.005) for (let a = Math.max(2, Math.round(m * 0.012)); a <= max; a++) {
           let ti = 0, to = 0, nn = 0;
           for (let c = 0; c < n; c += 2) {
             const q = Math.round(a + sl * (c - n / 2)); if (q < 1 || q > max) continue;
             const o = c * (L + 1), q0 = 0;
-            ti += (pre[o + q + Wn] - pre[o + q]) / Wn; to += (pre[o + q] - pre[o + q0]) / (q - q0); nn++;
+            ti += (pre[o + q + Wn] - pre[o + q]) / Wn; to += (preP[o + q] - preP[o + q0]) / (q - q0); nn++;
           }
           // un vrai bord de feuille : dedans = presque tout du papier ; dehors = presque rien (sinon c'est juste du contenu de la page)
           const sc2 = nn > n * 0.25 && ti / nn >= 0.3 && to / nn <= 0.15 ? ti / nn - to / nn : -1;
@@ -2310,9 +2317,9 @@
       const pts = [];                                  // points [position le long du bord, distance du papier]
       for (let c = 0; c < n; c++) {
         let e = -1;
-        for (let p = 0; p + K <= max + K; p++) { let ok = true; for (let q = 0; q < K; q++) if (!papier[at(c, p + q)]) { ok = false; break; } if (ok) { e = p; break; } }
+        for (let p = 0; p + K <= max + K; p++) { let ok = true; for (let q = 0; q < K; q++) if (!page[at(c, p + q)]) { ok = false; break; } if (ok) { e = p; break; } }
         if (e < 0) e = max;
-        if (e >= 2) { let non = 0; for (let p = 0; p < e; p++) if (!papier[at(c, p)]) non++; if (non / e < 0.75) e = 0; }   // texte près du bord : on ne touche pas
+        if (e >= 2) { let non = 0; for (let p = 0; p < e; p++) if (!page[at(c, p)]) non++; if (non / e < 0.75) e = 0; }   // texte près du bord : on ne touche pas
         if (e >= 2 && e < max) pts.push([c, e]);
       }
       // droite du bord (Theil–Sen) si assez de lignes concernées ; sinon rien à effacer sur ce côté
