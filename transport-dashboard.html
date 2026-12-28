@@ -1392,6 +1392,25 @@
           <div class="placeholder" id="sal-vide" style="display:none;">Aucun chauffeur : ajoutez-en dans l'espace Transport.</div>
           <div id="sal-cout-mois" style="padding:12px 18px; font-size:13px; color:var(--text-dim);"></div>
         </div>
+        <div class="panel" style="margin-bottom:20px;">
+          <div class="panel-head"><h2>Primes du mois</h2></div>
+          <div style="font-size:12px; color:var(--text-dim); padding:0 18px 12px;">Primes saisies à la main (prime de partage de la valeur, prime exceptionnelle...). Elles s'ajoutent au coût du mois et au compte de résultat, sans TVA. À saisir ici uniquement si la prime n'est pas déjà comprise dans le salaire net ci-dessus.</div>
+          <div class="reserve-moderateur" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; padding:0 18px 14px;">
+            <div class="field" style="margin:0;"><label>Chauffeur</label><select id="prime-chauffeur" style="min-width:180px;"></select></div>
+            <div class="field" style="margin:0;"><label>Type</label>
+              <select id="prime-type"><option value="ppv">PPV (partage de la valeur)</option><option value="exceptionnelle">Prime exceptionnelle</option><option value="autre">Autre prime</option></select></div>
+            <div class="field" style="margin:0;"><label>Montant (€)</label><input type="text" inputmode="decimal" id="prime-montant" placeholder="ex. 500,00" style="width:120px;"></div>
+            <div class="field" style="margin:0; flex:1; min-width:180px;"><label>Note</label><input type="text" id="prime-note" placeholder="facultatif"></div>
+            <button class="btn" id="prime-ajouter">Ajouter la prime</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="table-compta">
+              <thead><tr><th>Chauffeur</th><th>Type</th><th>Note</th><th class="num">Montant (€)</th><th></th></tr></thead>
+              <tbody id="prime-tbody"></tbody>
+            </table>
+          </div>
+          <div class="placeholder" id="prime-vide" style="display:none;">Aucune prime saisie pour ce mois.</div>
+        </div>
         <div class="panel">
           <div class="panel-head"><h2>Suivi de la DSN du mois</h2></div>
           <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end; padding:16px 18px;">
@@ -6338,6 +6357,9 @@
   };
   const formatChamp = (n) => n == null ? '' : Number(n).toFixed(2).replace('.', ',');
 
+  let totalPrimesMois = 0;
+  const LIBELLES_PRIME = { ppv: 'PPV', exceptionnelle: 'Prime exceptionnelle', autre: 'Autre prime' };
+
   function recalculerTotauxSalaires() {
     let net = 0;
     document.querySelectorAll('#sal-tbody tr[data-chauffeur-id]').forEach(tr => {
@@ -6347,8 +6369,9 @@
     const tot = document.getElementById('sal-total');
     if (tot) tot.querySelector('.t-net').textContent = euro(net);
     const dsn = Math.round((lireNombreSaisi(document.getElementById('dsn-montant').value) || 0) * 100) / 100;
+    const primes = totalPrimesMois || 0;
     document.getElementById('sal-cout-mois').innerHTML =
-      `Coût du mois pour la société : <strong style="color:var(--text);">${euro(Math.round((net + dsn) * 100) / 100)}</strong> (salaires nets ${euro(net)} + DSN ${euro(dsn)})`;
+      `Coût du mois pour la société : <strong style="color:var(--text);">${euro(Math.round((net + primes + dsn) * 100) / 100)}</strong> (salaires nets ${euro(net)}${primes ? ` + primes ${euro(primes)}` : ''} + DSN ${euro(dsn)})`;
   }
 
   async function chargerSalaires() {
@@ -6387,8 +6410,41 @@
     document.getElementById('dsn-date').value = d.dsn.date_depot || '';
     document.getElementById('dsn-note').value = d.dsn.note || '';
     document.getElementById('dsn-montant').value = formatChamp(d.dsn.montant);
+    document.getElementById('prime-chauffeur').innerHTML = d.lignes.filter(l => !String(l.chauffeur_nom).endsWith('(supprimé)')).map(l => `<option value="${l.chauffeur_id}">${echapper(l.chauffeur_nom)}</option>`).join('');
+    await chargerPrimes();
+  }
+
+  async function chargerPrimes() {
+    const r = await appelApi(`/gestion/primes?mois=${moisSalairesISO()}`);
+    if (!r) return;
+    totalPrimesMois = r.total || 0;
+    document.getElementById('prime-vide').style.display = r.primes.length ? 'none' : 'block';
+    document.getElementById('prime-tbody').innerHTML = r.primes.map(p => `
+      <tr data-prime-id="${p.id}">
+        <td style="font-family:inherit; text-align:left;">${echapper(p.chauffeur_nom || 'Ancien chauffeur')}</td>
+        <td style="font-family:inherit; text-align:left;">${echapper(LIBELLES_PRIME[p.type] || p.type)}</td>
+        <td style="font-family:inherit; text-align:left; color:var(--text-dim);">${echapper(p.note || '')}</td>
+        <td class="num">${euro(p.montant)}</td>
+        <td><button class="btn-delete-row reserve-moderateur" title="Supprimer cette prime">🗑</button></td>
+      </tr>`).join('') + (r.primes.length ? `<tr class="ligne-total"><td colspan="3">Total des primes</td><td class="num">${euro(r.total)}</td><td></td></tr>` : '');
+    document.querySelectorAll('#prime-tbody tr[data-prime-id] .btn-delete-row').forEach(btn => btn.addEventListener('click', () => {
+      const tr = btn.closest('tr');
+      showConfirm('Supprimer cette prime ?', async () => {
+        const rep = await appelApi(`/gestion/primes/${tr.dataset.primeId}`, { method: 'DELETE' });
+        if (rep !== null && rep !== undefined) await chargerPrimes();
+      });
+    }));
     recalculerTotauxSalaires();
   }
+  document.getElementById('prime-ajouter').addEventListener('click', async () => {
+    const chauffeurId = parseInt(document.getElementById('prime-chauffeur').value, 10);
+    const montant = lireNombreSaisi(document.getElementById('prime-montant').value);
+    if (!chauffeurId) { alert('Choisissez un chauffeur.'); return; }
+    if (montant == null || isNaN(montant) || montant <= 0) { alert('Saisissez un montant supérieur à 0.'); return; }
+    const rep = await appelApi('/gestion/primes', { method: 'POST', body: JSON.stringify({
+      mois: moisSalairesISO(), chauffeur_id: chauffeurId, type: document.getElementById('prime-type').value, montant, note: document.getElementById('prime-note').value.trim() }) });
+    if (rep) { document.getElementById('prime-montant').value = ''; document.getElementById('prime-note').value = ''; await chargerPrimes(); }
+  });
   document.getElementById('dsn-montant').addEventListener('input', recalculerTotauxSalaires);
   ['sal-mois', 'sal-annee'].forEach(id => document.getElementById(id).addEventListener('change', chargerSalaires));
 
@@ -6734,7 +6790,7 @@
 
   function typeDeCharge(nom) {
     if (nom.startsWith('Exceptionnel — ')) return 'Exceptionnelle';
-    if (nom.startsWith('Salaires nets') || nom.startsWith('Cotisations sociales')) return 'Salaires';
+    if (nom.startsWith('Salaires nets') || nom.startsWith('Primes (') || nom.startsWith('Cotisations sociales')) return 'Salaires';
     if (nom.startsWith('Carburant') || nom.startsWith('Achats professionnels')) return 'Variable';
     return 'Fixe';
   }
@@ -6765,9 +6821,10 @@
     const ht = (ttc, taux) => r2(ttc / (1 + taux / 100));
     const lignes = [];
     // Salaires et DSN : un total par mois (saisis dans l'onglet Salaires et DSN)
-    ['Salaires nets des chauffeurs (indemnités incluses)', 'Cotisations sociales et prélèvements (DSN)'].forEach(nom => {
+    ['Salaires nets des chauffeurs (indemnités incluses)', 'Primes (PPV, primes exceptionnelles)', 'Cotisations sociales et prélèvements (DSN)'].forEach(nom => {
       const b = d.charges[nom]; if (!b) return;
-      b.ttc.forEach((v, mo) => { if (v) lignes.push({ date: `${annee}-${String(mo + 1).padStart(2, '0')}-01`, type: 'Salaires', categorie: nom.startsWith('Salaires') ? 'Salaires nets' : 'DSN', detail: nom.startsWith('Salaires') ? 'Salaires nets du mois (indemnités incluses)' : 'Cotisations et prélèvements du mois', ttc: v, taux: 0 }); });
+      const nature = nom.startsWith('Salaires') ? ['Salaires nets', 'Salaires nets du mois (indemnités incluses)'] : nom.startsWith('Primes') ? ['Primes', 'Primes du mois (PPV, primes exceptionnelles)'] : ['DSN', 'Cotisations et prélèvements du mois'];
+      b.ttc.forEach((v, mo) => { if (v) lignes.push({ date: `${annee}-${String(mo + 1).padStart(2, '0')}-01`, type: 'Salaires', categorie: nature[0], detail: nature[1], ttc: v, taux: 0 }); });
     });
     (fixes || []).forEach(c => echeancesFixe(c, parseInt(annee, 10)).forEach(mo => {
       lignes.push({ date: `${annee}-${String(mo + 1).padStart(2, '0')}-01`, type: 'Fixe', categorie: c.categorie, detail: c.libelle, ttc: r2(c.montant_ttc), taux: c.taux_tva });
