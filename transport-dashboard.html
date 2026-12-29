@@ -446,7 +446,12 @@
       </div>
       <button class="login-btn" id="btn-login-web">Se connecter</button>
       <div class="login-error" id="login-error-web">Identifiant ou mot de passe incorrect.</div>
-      <div class="login-note">Compte par défaut : admin / blondel2026<br>(à changer dans Réglages une fois connecté)</div>
+      <div style="text-align:center; margin-top:14px;"><a href="#" id="lien-mdp-oublie" style="font-size:12px; color:var(--accent-2,#5c8add);">Mot de passe oublié ?</a></div>
+      <div id="bloc-mdp-oublie" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--line);">
+        <div class="login-field"><label>Identifiant ou adresse e-mail du compte</label><input type="text" id="mdp-oublie-saisie" autocomplete="username"></div>
+        <button class="login-btn" id="btn-mdp-oublie">Recevoir un lien par e-mail</button>
+        <div id="mdp-oublie-retour" style="font-size:12px; color:var(--text-dim); margin-top:8px; text-align:center;"></div>
+      </div>
     </div>
   </div>
 
@@ -1707,6 +1712,21 @@
       </div>
 
       <div class="view" id="view-reglages">
+        <div class="panel" style="margin-bottom:20px;">
+          <div class="panel-head"><h2>Mon compte modérateur</h2></div>
+          <div style="font-size:12px; color:var(--text-dim); padding:0 18px 12px;">L'adresse e-mail sert uniquement à vous envoyer un lien si vous oubliez votre mot de passe (lien valable 30 minutes, à usage unique).</div>
+          <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; padding:0 18px 12px;">
+            <div class="field" style="margin:0; min-width:260px;"><label>Adresse e-mail de récupération</label><input type="email" id="moi-email" placeholder="ex. adrien@exemple.fr" autocomplete="off"></div>
+            <button class="btn" id="moi-email-enregistrer">Enregistrer l'e-mail</button>
+            <span id="moi-email-retour" style="font-size:12px; color:var(--text-dim);"></span>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; padding:0 18px 16px;">
+            <div class="field" style="margin:0;"><label>Mot de passe actuel</label><input type="password" id="moi-mdp-ancien" autocomplete="current-password"></div>
+            <div class="field" style="margin:0;"><label>Nouveau mot de passe (8 caractères minimum)</label><input type="password" id="moi-mdp-nouveau" autocomplete="new-password"></div>
+            <button class="btn-ghost" id="moi-mdp-changer">Changer mon mot de passe</button>
+            <span id="moi-mdp-retour" style="font-size:12px; color:var(--text-dim);"></span>
+          </div>
+        </div>
         <div class="panel">
           <div class="panel-head">
             <h2>Comptes mobile — chauffeurs</h2>
@@ -2693,6 +2713,48 @@
     ]);
   }
 
+  // --- Mot de passe oublié (page de connexion) ---
+  document.getElementById('lien-mdp-oublie').addEventListener('click', (e) => {
+    e.preventDefault();
+    const bloc = document.getElementById('bloc-mdp-oublie');
+    bloc.style.display = bloc.style.display === 'none' ? 'block' : 'none';
+    document.getElementById('mdp-oublie-saisie').value = document.getElementById('login-user').value;
+  });
+  document.getElementById('btn-mdp-oublie').addEventListener('click', async () => {
+    const retour = document.getElementById('mdp-oublie-retour'), btn = document.getElementById('btn-mdp-oublie');
+    const identifiant = document.getElementById('mdp-oublie-saisie').value.trim();
+    if (!identifiant) { retour.textContent = 'Saisissez votre identifiant ou votre adresse e-mail.'; return; }
+    btn.disabled = true; retour.textContent = 'Envoi en cours…';
+    try {
+      const r = await fetch(`${API_URL}/auth/mot-de-passe-oublie`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifiant }) });
+      const d = await r.json();
+      retour.textContent = d.message || d.erreur || 'Demande envoyée.';
+    } catch (e) { retour.textContent = 'Serveur injoignable, réessayez dans une minute.'; }
+    btn.disabled = false;
+  });
+
+  // --- Mon compte (Réglages) : e-mail de récupération et mot de passe ---
+  async function chargerMonCompte() {
+    const m = await appelApi('/moi');
+    if (!m) return;
+    document.getElementById('moi-email').value = m.email || '';
+    document.getElementById('moi-email-retour').textContent = m.courriel_configure ? '' : "⚠ L'envoi d'e-mails n'est pas encore configuré sur le serveur (voir la procédure Gmail).";
+  }
+  document.getElementById('moi-email-enregistrer').addEventListener('click', async () => {
+    const retour = document.getElementById('moi-email-retour');
+    const r = await appelApi('/moi/email', { method: 'PUT', body: JSON.stringify({ email: document.getElementById('moi-email').value.trim() }) });
+    retour.style.color = r && r.ok ? 'var(--ok)' : 'var(--danger,#e5484d)';
+    retour.textContent = r && r.ok ? 'Adresse enregistrée.' : ((r && r.erreur) || "Enregistrement impossible.");
+  });
+  document.getElementById('moi-mdp-changer').addEventListener('click', async () => {
+    const retour = document.getElementById('moi-mdp-retour');
+    const r = await appelApi('/moi/mot-de-passe', { method: 'PUT', body: JSON.stringify({ ancien: document.getElementById('moi-mdp-ancien').value, nouveau: document.getElementById('moi-mdp-nouveau').value }) });
+    const ok = r && r.ok;
+    retour.style.color = ok ? 'var(--ok)' : 'var(--danger,#e5484d)';
+    retour.textContent = ok ? 'Mot de passe changé.' : ((r && r.erreur) || 'Changement impossible.');
+    if (ok) { document.getElementById('moi-mdp-ancien').value = ''; document.getElementById('moi-mdp-nouveau').value = ''; }
+  });
+
   document.getElementById('btn-login-web').addEventListener('click', async () => {
     const identifiant = document.getElementById('login-user').value.trim();
     const motdepasse = document.getElementById('login-pass').value;
@@ -3300,7 +3362,7 @@
       if (key === 'g-charges') chargerChargesGestion();
       if (key === 'g-produits') chargerProduitsExc();
       if (key === 'g-variables') chargerChargesVariables();
-      if (key === 'reglages') chargerSauvegardes();
+      if (key === 'reglages') { chargerSauvegardes(); chargerMonCompte(); }
       if (key === 'g-total') chargerTotalCharges();
       if (key === 'vacances') chargerVacances(true);
       if (key === 'lettres-voiture') chargerLettresVoiture(true);
