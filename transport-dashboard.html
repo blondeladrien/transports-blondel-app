@@ -585,6 +585,10 @@
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg></span>
         Accès comptable
       </button>
+      <button class="nav-item reserve-moderateur" data-view="g-coffre" data-espace="gestion" style="display:none;">
+        <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg></span>
+        Coffre-fort mots de passe
+      </button>
       <button class="nav-item" data-view="g-produits" data-espace="gestion" style="display:none;">
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7.5c0-1.7-2.2-3-5-3s-5 1.3-5 3 2.2 3 5 3 5 1.3 5 3-2.2 3-5 3-5-1.3-5-3"/></svg></span>
         Produits exceptionnels
@@ -1644,6 +1648,79 @@
           <div class="conso-summary" id="gg-kpis"></div>
         </div>
         <div class="graph-grille" id="gg-grille"></div>
+      </div>
+
+      <div class="view" id="view-g-coffre">
+        <!-- 1) première utilisation : création de la phrase secrète -->
+        <div class="panel" id="coffre-creation" style="max-width:640px; display:none;">
+          <div class="panel-head"><h2>Créer votre coffre-fort</h2></div>
+          <div style="font-size:13px; color:var(--text-dim); padding:0 18px 14px; line-height:1.55;">Vos mots de passe sont <strong style="color:var(--text);">chiffrés dans votre navigateur</strong> avec une phrase secrète que vous choisissez. Le serveur ne reçoit que du texte illisible : personne d'autre que vous ne peut les lire, ni le comptable, ni une personne qui accéderait à la base de données.<br><br>
+            <strong style="color:var(--danger,#e5484d);">Attention : si vous oubliez cette phrase secrète, les mots de passe enregistrés sont définitivement perdus</strong> (rien ne permet de la retrouver). Notez-la sur papier, dans un endroit sûr.</div>
+          <div style="display:flex; flex-direction:column; gap:12px; padding:0 18px 18px; max-width:420px;">
+            <div class="field" style="margin:0;"><label>Phrase secrète (10 caractères minimum, une phrase est idéale)</label><input type="password" id="coffre-phrase1" autocomplete="new-password"></div>
+            <div class="field" style="margin:0;"><label>Confirmez la phrase secrète</label><input type="password" id="coffre-phrase2" autocomplete="new-password"></div>
+            <button class="btn" id="coffre-creer">Créer le coffre-fort</button>
+            <div id="coffre-creation-retour" style="font-size:12px; color:var(--danger,#e5484d);"></div>
+          </div>
+        </div>
+        <!-- 2) coffre verrouillé -->
+        <div class="panel" id="coffre-verrou" style="max-width:520px; display:none;">
+          <div class="panel-head"><h2>🔒 Coffre-fort verrouillé</h2></div>
+          <div style="display:flex; flex-direction:column; gap:12px; padding:0 18px 18px; max-width:420px;">
+            <div class="field" style="margin:0;"><label>Phrase secrète</label><input type="password" id="coffre-phrase" autocomplete="off"></div>
+            <button class="btn" id="coffre-ouvrir">Déverrouiller</button>
+            <div id="coffre-verrou-retour" style="font-size:12px; color:var(--danger,#e5484d);"></div>
+          </div>
+        </div>
+        <!-- 3) coffre ouvert -->
+        <div id="coffre-contenu" style="display:none;">
+          <div class="panel" style="margin-bottom:16px;">
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:14px 18px;">
+              <input type="text" id="coffre-recherche" placeholder="🔍 Rechercher (nom, identifiant, site, catégorie...)" style="flex:1; min-width:240px; background:var(--panel-2); border:1px solid var(--line); color:var(--text); padding:9px 12px; border-radius:8px;">
+              <button class="btn" id="coffre-ajouter">+ Ajouter</button>
+              <button class="btn-ghost" id="coffre-changer-phrase">Changer la phrase secrète</button>
+              <button class="btn-ghost" id="coffre-verrouiller">🔒 Verrouiller</button>
+            </div>
+            <div style="font-size:12px; color:var(--text-dim); padding:0 18px 12px;" id="coffre-info">Le coffre se verrouille tout seul après 5 minutes sans activité ou quand vous quittez cette page. Un mot de passe copié est effacé du presse-papiers au bout de 30 secondes.</div>
+          </div>
+          <div class="panel" id="coffre-formulaire" style="display:none; margin-bottom:16px;">
+            <div class="panel-head"><h2 id="coffre-form-titre">Ajouter</h2></div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; padding:0 18px 12px;">
+              <div class="field" style="margin:0;"><label>Nom / site *</label><input type="text" id="cf-nom" placeholder="ex. Impots.gouv, Banque, Render"></div>
+              <div class="field" style="margin:0;"><label>Catégorie</label>
+                <select id="cf-categorie"><option>Banque</option><option>Impôts et administration</option><option>Assurance</option><option>Logiciels et sites</option><option>Fournisseurs</option><option>Véhicules</option><option selected>Autre</option></select></div>
+              <div class="field" style="margin:0;"><label>Identifiant</label><input type="text" id="cf-identifiant" autocomplete="off"></div>
+              <div class="field" style="margin:0;"><label>Mot de passe</label>
+                <div style="display:flex; gap:6px;"><input type="text" id="cf-mdp" autocomplete="off" style="flex:1; font-family:monospace;"><button class="btn-ghost" type="button" id="cf-generer" title="Générer un mot de passe fort">🎲</button></div></div>
+              <div class="field" style="margin:0;"><label>Adresse web</label><input type="text" id="cf-url" placeholder="https://..."></div>
+              <div class="field" style="margin:0; grid-column:1/-1;"><label>Note</label><input type="text" id="cf-note" placeholder="question secrète, n° de contrat, remarque..."></div>
+            </div>
+            <div style="display:flex; gap:10px; padding:0 18px 16px; align-items:center;">
+              <button class="btn" id="cf-enregistrer">Enregistrer</button>
+              <button class="btn-ghost" id="cf-annuler">Annuler</button>
+              <span id="cf-retour" style="font-size:12px; color:var(--danger,#e5484d);"></span>
+            </div>
+          </div>
+          <div class="panel" id="coffre-phrase-panel" style="display:none; margin-bottom:16px; max-width:640px;">
+            <div class="panel-head"><h2>Changer la phrase secrète</h2></div>
+            <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; padding:0 18px 16px;">
+              <div class="field" style="margin:0;"><label>Nouvelle phrase (10 caractères minimum)</label><input type="password" id="cp-1" autocomplete="new-password"></div>
+              <div class="field" style="margin:0;"><label>Confirmez</label><input type="password" id="cp-2" autocomplete="new-password"></div>
+              <button class="btn" id="cp-valider">Changer</button>
+              <button class="btn-ghost" id="cp-annuler">Annuler</button>
+              <span id="cp-retour" style="font-size:12px; color:var(--danger,#e5484d);"></span>
+            </div>
+          </div>
+          <div class="panel">
+            <div style="overflow-x:auto;">
+              <table class="table-compta">
+                <thead><tr><th>Nom / site</th><th>Catégorie</th><th>Identifiant</th><th>Mot de passe</th><th></th></tr></thead>
+                <tbody id="coffre-tbody"></tbody>
+              </table>
+            </div>
+            <div class="placeholder" id="coffre-vide" style="display:none;">Aucun mot de passe enregistré. Cliquez sur « + Ajouter ».</div>
+          </div>
+        </div>
       </div>
 
       <div class="view" id="view-g-comptable">
@@ -3341,6 +3418,7 @@
     'g-variables': 'Gestion — Charges variables',
     'g-total': 'Gestion — Total des charges',
     'g-comptable': 'Gestion — Accès comptable',
+    'g-coffre': 'Gestion — Coffre-fort des mots de passe',
     'g-graphiques': 'Gestion — Graphiques',
     'g-totalprod': 'Gestion — Total des produits',
     'g-charges': 'Gestion — Charges exceptionnelles',
@@ -3354,6 +3432,8 @@
       views.forEach(v => v.classList.remove('active'));
       document.getElementById('view-' + key).classList.add('active');
       title.textContent = labels[key];
+      if (key !== 'g-coffre') verrouillerCoffre();
+      if (key === 'g-coffre') chargerCoffre();
       if (key === 'cloture') { updateTotalMois(); updateAchatsTotalMois(); }
       if (key === 'achats-exceptionnels') updateAchatsProTotalMois();
       if (key === 'ticpe') afficherTICPE();
@@ -7404,6 +7484,211 @@
   // ACCÈS COMPTABLE : gestion du compte (modérateur) + mode lecture seule (comptable)
   // ============================================================
   const lienPageComptable = () => new URL('comptable.html', window.location.href).href;
+  // ===== Coffre-fort des mots de passe : chiffrement AES-GCM dans le navigateur (clé dérivée de la phrase secrète, jamais envoyée) =====
+  const COFFRE = { cle: null, meta: null, entrees: [], minuteur: null, idEdition: null };
+  const COFFRE_ITERATIONS = 600000, COFFRE_DELAI_MS = 5 * 60 * 1000;
+  const coffreEnc = new TextEncoder(), coffreDec = new TextDecoder();
+  const coffreB64 = (buf) => { let t = ''; new Uint8Array(buf).forEach(o => { t += String.fromCharCode(o); }); return btoa(t); };
+  const coffreDeB64 = (txt) => Uint8Array.from(atob(txt), c => c.charCodeAt(0));
+  async function coffreDeriver(phrase, sel, iterations) {
+    const base = await crypto.subtle.importKey('raw', coffreEnc.encode(phrase.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sel, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function coffreChiffrer(cle, objet) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cle, coffreEnc.encode(JSON.stringify(objet)));
+    return JSON.stringify({ iv: coffreB64(iv), ct: coffreB64(ct) });
+  }
+  async function coffreDechiffrer(cle, texte) {
+    const { iv, ct } = JSON.parse(texte);
+    return JSON.parse(coffreDec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: coffreDeB64(iv) }, cle, coffreDeB64(ct))));
+  }
+  const coffreMontrer = (id) => ['coffre-creation', 'coffre-verrou', 'coffre-contenu'].forEach(x => { document.getElementById(x).style.display = x === id ? 'block' : 'none'; });
+
+  function verrouillerCoffre() {
+    clearTimeout(COFFRE.minuteur);
+    COFFRE.cle = null; COFFRE.entrees = []; COFFRE.idEdition = null;
+    ['coffre-phrase', 'coffre-phrase1', 'coffre-phrase2', 'cf-mdp', 'cf-nom', 'cf-identifiant', 'cf-url', 'cf-note', 'cp-1', 'cp-2'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+    const tb = document.getElementById('coffre-tbody'); if (tb) tb.innerHTML = '';
+    ['coffre-formulaire', 'coffre-phrase-panel'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
+    if (COFFRE.meta && document.getElementById('view-g-coffre').classList.contains('active')) coffreMontrer('coffre-verrou');
+  }
+  function coffreActivite() {
+    if (!COFFRE.cle) return;
+    clearTimeout(COFFRE.minuteur);
+    COFFRE.minuteur = setTimeout(verrouillerCoffre, COFFRE_DELAI_MS);
+  }
+  ['click', 'keydown'].forEach(ev => document.getElementById('view-g-coffre').addEventListener(ev, coffreActivite));
+
+  async function chargerCoffre() {
+    const d = await appelApi('/coffre');
+    if (!d) return;
+    COFFRE.meta = d.meta; COFFRE.brut = d.entrees;
+    if (!d.meta) { coffreMontrer('coffre-creation'); return; }
+    if (COFFRE.cle) { await coffreDechiffrerTout(); coffreAfficher(); coffreMontrer('coffre-contenu'); return; }
+    coffreMontrer('coffre-verrou');
+    setTimeout(() => document.getElementById('coffre-phrase').focus(), 50);
+  }
+  async function coffreDechiffrerTout() {
+    COFFRE.entrees = [];
+    for (const e of COFFRE.brut) {
+      try { COFFRE.entrees.push({ id: e.id, d: await coffreDechiffrer(COFFRE.cle, e.contenu) }); }
+      catch (err) { COFFRE.entrees.push({ id: e.id, d: { nom: '⚠ Entrée illisible', categorie: '', identifiant: '', mdp: '', url: '', note: '' }, illisible: true }); }
+    }
+  }
+
+  document.getElementById('coffre-creer').addEventListener('click', async () => {
+    const retour = document.getElementById('coffre-creation-retour'); retour.textContent = '';
+    const a = document.getElementById('coffre-phrase1').value, b = document.getElementById('coffre-phrase2').value;
+    if (a.length < 10) { retour.textContent = 'La phrase secrète doit contenir au moins 10 caractères.'; return; }
+    if (a !== b) { retour.textContent = 'Les deux phrases ne sont pas identiques.'; return; }
+    const btn = document.getElementById('coffre-creer'); btn.disabled = true; retour.style.color = 'var(--text-dim)'; retour.textContent = 'Création…';
+    try {
+      const sel = crypto.getRandomValues(new Uint8Array(16));
+      const cle = await coffreDeriver(a, sel, COFFRE_ITERATIONS);
+      const verification = await coffreChiffrer(cle, { v: 'coffre-ok' });
+      const r = await appelApi('/coffre/meta', { method: 'PUT', body: JSON.stringify({ sel: coffreB64(sel), verification, iterations: COFFRE_ITERATIONS }) });
+      if (!r) { retour.style.color = 'var(--danger,#e5484d)'; retour.textContent = 'Création impossible.'; btn.disabled = false; return; }
+      COFFRE.cle = cle; COFFRE.meta = { sel: coffreB64(sel), verification, iterations: COFFRE_ITERATIONS }; COFFRE.brut = []; COFFRE.entrees = [];
+      document.getElementById('coffre-phrase1').value = ''; document.getElementById('coffre-phrase2').value = '';
+      coffreAfficher(); coffreMontrer('coffre-contenu'); coffreActivite();
+    } catch (e) { retour.style.color = 'var(--danger,#e5484d)'; retour.textContent = 'Le chiffrement n\'est pas disponible sur ce navigateur.'; }
+    btn.disabled = false; retour.textContent = retour.textContent === 'Création…' ? '' : retour.textContent;
+  });
+
+  async function coffreDeverrouiller() {
+    const retour = document.getElementById('coffre-verrou-retour'); retour.textContent = '';
+    const phrase = document.getElementById('coffre-phrase').value;
+    if (!phrase) return;
+    const btn = document.getElementById('coffre-ouvrir'); btn.disabled = true; retour.style.color = 'var(--text-dim)'; retour.textContent = 'Déverrouillage…';
+    try {
+      const cle = await coffreDeriver(phrase, coffreDeB64(COFFRE.meta.sel), COFFRE.meta.iterations);
+      const t = await coffreDechiffrer(cle, COFFRE.meta.verification);
+      if (!t || t.v !== 'coffre-ok') throw new Error('x');
+      COFFRE.cle = cle;
+      document.getElementById('coffre-phrase').value = '';
+      await coffreDechiffrerTout(); coffreAfficher(); coffreMontrer('coffre-contenu'); coffreActivite(); retour.textContent = '';
+    } catch (e) { retour.style.color = 'var(--danger,#e5484d)'; retour.textContent = 'Phrase secrète incorrecte.'; }
+    btn.disabled = false;
+  }
+  document.getElementById('coffre-ouvrir').addEventListener('click', coffreDeverrouiller);
+  document.getElementById('coffre-phrase').addEventListener('keydown', (e) => { if (e.key === 'Enter') coffreDeverrouiller(); });
+  document.getElementById('coffre-verrouiller').addEventListener('click', verrouillerCoffre);
+
+  function coffreAfficher() {
+    const q = document.getElementById('coffre-recherche').value.trim().toLowerCase();
+    const liste = COFFRE.entrees.filter(e => !q || [e.d.nom, e.d.categorie, e.d.identifiant, e.d.url, e.d.note].some(v => (v || '').toLowerCase().includes(q)))
+      .sort((a, b) => (a.d.nom || '').localeCompare(b.d.nom || '', 'fr'));
+    document.getElementById('coffre-vide').style.display = liste.length ? 'none' : 'block';
+    document.getElementById('coffre-vide').textContent = COFFRE.entrees.length ? 'Aucun résultat.' : 'Aucun mot de passe enregistré. Cliquez sur « + Ajouter ».';
+    document.getElementById('coffre-tbody').innerHTML = liste.map(e => {
+      const lien = /^https?:\/\//i.test(e.d.url || '') ? `<a href="${echapper(e.d.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-2);" title="Ouvrir le site">↗</a> ` : '';
+      return `<tr data-coffre-id="${e.id}">
+        <td style="font-family:inherit; text-align:left;">${lien}<strong>${echapper(e.d.nom || '')}</strong>${e.d.note ? `<div style="font-size:11.5px; color:var(--text-dim);">${echapper(e.d.note)}</div>` : ''}</td>
+        <td style="font-family:inherit; text-align:left; color:var(--text-dim);">${echapper(e.d.categorie || '')}</td>
+        <td style="font-family:inherit; text-align:left;">${echapper(e.d.identifiant || '')} ${e.d.identifiant ? '<button class="btn-ghost cf-copier" data-champ="identifiant" title="Copier l\'identifiant" style="padding:2px 7px;">📋</button>' : ''}</td>
+        <td style="font-family:monospace; text-align:left;"><span class="cf-mdp-texte" data-masque="1">••••••••••</span>
+          ${e.d.mdp ? '<button class="btn-ghost cf-voir" title="Afficher / masquer" style="padding:2px 7px;">👁</button> <button class="btn-ghost cf-copier" data-champ="mdp" title="Copier le mot de passe" style="padding:2px 7px;">📋</button>' : ''}</td>
+        <td style="white-space:nowrap;">${e.illisible ? '' : '<button class="btn-ghost cf-modifier" title="Modifier" style="padding:2px 8px;">✎</button> '}<button class="btn-delete-row cf-supprimer" title="Supprimer">🗑</button></td>
+      </tr>`;
+    }).join('');
+  }
+  document.getElementById('coffre-recherche').addEventListener('input', coffreAfficher);
+
+  let coffreEffacementPressePapier = null;
+  document.getElementById('coffre-tbody').addEventListener('click', async (ev) => {
+    const tr = ev.target.closest('tr[data-coffre-id]'); if (!tr) return;
+    const entree = COFFRE.entrees.find(x => x.id === parseInt(tr.dataset.coffreId, 10)); if (!entree) return;
+    const btn = ev.target.closest('button'); if (!btn) return;
+    if (btn.classList.contains('cf-voir')) {
+      const sp = tr.querySelector('.cf-mdp-texte');
+      if (sp.dataset.masque === '1') { sp.textContent = entree.d.mdp; sp.dataset.masque = '0'; setTimeout(() => { sp.textContent = '••••••••••'; sp.dataset.masque = '1'; }, 15000); }
+      else { sp.textContent = '••••••••••'; sp.dataset.masque = '1'; }
+    } else if (btn.classList.contains('cf-copier')) {
+      try {
+        await navigator.clipboard.writeText(entree.d[btn.dataset.champ] || '');
+        const info = document.getElementById('coffre-info'); const avant = info.textContent;
+        info.textContent = btn.dataset.champ === 'mdp' ? '✔ Mot de passe copié — effacé du presse-papiers dans 30 secondes.' : '✔ Identifiant copié.';
+        setTimeout(() => { info.textContent = avant; }, 4000);
+        if (btn.dataset.champ === 'mdp') { clearTimeout(coffreEffacementPressePapier); coffreEffacementPressePapier = setTimeout(() => { navigator.clipboard.writeText('').catch(() => {}); }, 30000); }
+      } catch (e) { afficherErreurApi("Copie impossible : autorisez l'accès au presse-papiers, ou affichez le mot de passe avec l'œil."); }
+    } else if (btn.classList.contains('cf-modifier')) {
+      coffreOuvrirFormulaire(entree);
+    } else if (btn.classList.contains('cf-supprimer')) {
+      showConfirm(`Supprimer « ${entree.d.nom || 'cette entrée'} » du coffre-fort ? Cette action est définitive.`, async () => {
+        const r = await appelApi(`/coffre/entrees/${entree.id}`, { method: 'DELETE' });
+        if (r !== null && r !== undefined) { COFFRE.entrees = COFFRE.entrees.filter(x => x.id !== entree.id); COFFRE.brut = COFFRE.brut.filter(x => x.id !== entree.id); coffreAfficher(); }
+      });
+    }
+  });
+
+  function coffreOuvrirFormulaire(entree) {
+    COFFRE.idEdition = entree ? entree.id : null;
+    document.getElementById('coffre-form-titre').textContent = entree ? 'Modifier' : 'Ajouter';
+    const d = entree ? entree.d : {};
+    document.getElementById('cf-nom').value = d.nom || ''; document.getElementById('cf-categorie').value = d.categorie || 'Autre';
+    document.getElementById('cf-identifiant').value = d.identifiant || ''; document.getElementById('cf-mdp').value = d.mdp || '';
+    document.getElementById('cf-url').value = d.url || ''; document.getElementById('cf-note').value = d.note || '';
+    document.getElementById('cf-retour').textContent = '';
+    document.getElementById('coffre-formulaire').style.display = 'block';
+    document.getElementById('cf-nom').focus();
+  }
+  function coffreFermerFormulaire() {
+    COFFRE.idEdition = null; document.getElementById('coffre-formulaire').style.display = 'none';
+    ['cf-nom', 'cf-identifiant', 'cf-mdp', 'cf-url', 'cf-note'].forEach(id => { document.getElementById(id).value = ''; });
+  }
+  document.getElementById('coffre-ajouter').addEventListener('click', () => coffreOuvrirFormulaire(null));
+  document.getElementById('cf-annuler').addEventListener('click', coffreFermerFormulaire);
+  document.getElementById('cf-generer').addEventListener('click', () => {
+    const jeux = ['abcdefghijkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*?-_+='];
+    const tout = jeux.join(''); const n = 18; const r = crypto.getRandomValues(new Uint32Array(n + jeux.length));
+    const car = jeux.map((j, i) => j[r[i] % j.length]);
+    for (let i = 0; i < n - jeux.length; i++) car.push(tout[r[jeux.length + i] % tout.length]);
+    for (let i = car.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [car[i], car[j]] = [car[j], car[i]]; }
+    document.getElementById('cf-mdp').value = car.join('');
+  });
+  document.getElementById('cf-enregistrer').addEventListener('click', async () => {
+    const retour = document.getElementById('cf-retour'); retour.textContent = '';
+    const donnees = { nom: document.getElementById('cf-nom').value.trim(), categorie: document.getElementById('cf-categorie').value, identifiant: document.getElementById('cf-identifiant').value.trim(),
+      mdp: document.getElementById('cf-mdp').value, url: document.getElementById('cf-url').value.trim(), note: document.getElementById('cf-note').value.trim() };
+    if (!donnees.nom) { retour.textContent = 'Le nom est obligatoire.'; return; }
+    const contenu = await coffreChiffrer(COFFRE.cle, donnees);
+    if (COFFRE.idEdition) {
+      const r = await appelApi(`/coffre/entrees/${COFFRE.idEdition}`, { method: 'PUT', body: JSON.stringify({ contenu }) });
+      if (!r) return;
+      const e = COFFRE.entrees.find(x => x.id === COFFRE.idEdition); if (e) e.d = donnees;
+      const b = COFFRE.brut.find(x => x.id === COFFRE.idEdition); if (b) b.contenu = contenu;
+    } else {
+      const r = await appelApi('/coffre/entrees', { method: 'POST', body: JSON.stringify({ contenu }) });
+      if (!r) return;
+      COFFRE.entrees.push({ id: r.id, d: donnees }); COFFRE.brut.push({ id: r.id, contenu });
+    }
+    coffreFermerFormulaire(); coffreAfficher();
+  });
+
+  document.getElementById('coffre-changer-phrase').addEventListener('click', () => { document.getElementById('coffre-phrase-panel').style.display = 'block'; document.getElementById('cp-retour').textContent = ''; document.getElementById('cp-1').focus(); });
+  document.getElementById('cp-annuler').addEventListener('click', () => { document.getElementById('coffre-phrase-panel').style.display = 'none'; document.getElementById('cp-1').value = ''; document.getElementById('cp-2').value = ''; });
+  document.getElementById('cp-valider').addEventListener('click', async () => {
+    const retour = document.getElementById('cp-retour'); retour.style.color = 'var(--danger,#e5484d)'; retour.textContent = '';
+    const a = document.getElementById('cp-1').value, b = document.getElementById('cp-2').value;
+    if (a.length < 10) { retour.textContent = 'Au moins 10 caractères.'; return; }
+    if (a !== b) { retour.textContent = 'Les deux phrases ne sont pas identiques.'; return; }
+    if (COFFRE.entrees.some(e => e.illisible)) { retour.textContent = 'Une entrée illisible empêche le changement : supprimez-la d\'abord.'; return; }
+    retour.style.color = 'var(--text-dim)'; retour.textContent = 'Re-chiffrement…';
+    const sel = crypto.getRandomValues(new Uint8Array(16));
+    const cle = await coffreDeriver(a, sel, COFFRE_ITERATIONS);
+    const verification = await coffreChiffrer(cle, { v: 'coffre-ok' });
+    const entrees = [];
+    for (const e of COFFRE.entrees) entrees.push({ id: e.id, contenu: await coffreChiffrer(cle, e.d) });
+    const r = await appelApi('/coffre/remplacer', { method: 'PUT', body: JSON.stringify({ sel: coffreB64(sel), verification, iterations: COFFRE_ITERATIONS, entrees }) });
+    if (!r) { retour.style.color = 'var(--danger,#e5484d)'; retour.textContent = 'Changement impossible (rien n\'a été modifié).'; return; }
+    COFFRE.cle = cle; COFFRE.meta = { sel: coffreB64(sel), verification, iterations: COFFRE_ITERATIONS }; COFFRE.brut = entrees;
+    document.getElementById('cp-1').value = ''; document.getElementById('cp-2').value = '';
+    retour.style.color = 'var(--ok)'; retour.textContent = 'Phrase secrète changée.';
+    setTimeout(() => { document.getElementById('coffre-phrase-panel').style.display = 'none'; }, 1800);
+  });
+
+
   async function chargerAccesComptable() {
     document.getElementById('cpt-lien').textContent = lienPageComptable();
     const a = await appelApi('/gestion/acces-comptable');
