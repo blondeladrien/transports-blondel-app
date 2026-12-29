@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nouveau mot de passe — Transports A.Blondel</title>
+<style>
+  :root{ --bg:#0F1319; --panel:#171C24; --panel-2:#1E2530; --line:#2A3140; --text:#EDEFF2; --text-dim:#8B94A3; --accent:#3E6FBF; --accent-2:#5C8ADD; --danger:#EF5A63; --ok:#45C285; }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; background:var(--bg); color:var(--text); font-family:-apple-system,'Segoe UI',sans-serif; }
+  .carte{width:400px; max-width:100%; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:34px 30px;}
+  h1{font-size:19px; margin-bottom:6px;} .sous{font-size:13px; color:var(--text-dim); margin-bottom:22px;}
+  label{display:block; font-size:12px; color:var(--text-dim); margin-bottom:6px;}
+  .champ{margin-bottom:16px;}
+  input{width:100%; background:var(--panel-2); border:1px solid var(--line); color:var(--text); font-size:15px; padding:11px 13px; border-radius:9px;}
+  input:focus{outline:none; border-color:var(--accent);}
+  button{width:100%; background:linear-gradient(160deg,var(--accent-2),var(--accent)); color:#fff; border:none; font-size:14px; font-weight:600; padding:12px; border-radius:9px; cursor:pointer;}
+  button:disabled{opacity:.6; cursor:default;}
+  .msg{font-size:13px; margin-top:14px; text-align:center;} .erreur{color:var(--danger);} .ok{color:var(--ok);}
+  a{color:var(--accent-2);}
+</style>
+</head>
+<body>
+<div class="carte">
+  <h1>Nouveau mot de passe</h1>
+  <div class="sous">Transports A.Blondel — espace modérateur</div>
+  <div id="formulaire">
+    <div class="champ"><label>Nouveau mot de passe (8 caractères minimum)</label><input type="password" id="mdp1" autocomplete="new-password"></div>
+    <div class="champ"><label>Confirmez le mot de passe</label><input type="password" id="mdp2" autocomplete="new-password"></div>
+    <button id="valider">Enregistrer le mot de passe</button>
+  </div>
+  <div class="msg" id="message"></div>
+</div>
+<script>
+  const API_URL = 'https://transports-blondel-backend.onrender.com/api';
+  const jeton = new URLSearchParams(location.search).get('jeton') || '';
+  const msg = document.getElementById('message');
+  if (!jeton) { document.getElementById('formulaire').style.display = 'none'; msg.className = 'msg erreur'; msg.textContent = "Lien incomplet. Refaites une demande depuis la page de connexion (« Mot de passe oublié ? »)."; }
+  document.getElementById('valider').addEventListener('click', async () => {
+    const a = document.getElementById('mdp1').value, b = document.getElementById('mdp2').value, bouton = document.getElementById('valider');
+    msg.className = 'msg erreur';
+    if (a.length < 8) { msg.textContent = 'Le mot de passe doit contenir au moins 8 caractères.'; return; }
+    if (a !== b) { msg.textContent = 'Les deux mots de passe ne sont pas identiques.'; return; }
+    bouton.disabled = true; msg.className = 'msg'; msg.textContent = 'Enregistrement…';
+    try {
+      const r = await fetch(`${API_URL}/auth/reinitialiser-mot-de-passe`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jeton, mot_de_passe: a }) });
+      const d = await r.json();
+      if (r.ok) {
+        document.getElementById('formulaire').style.display = 'none';
+        msg.className = 'msg ok'; msg.innerHTML = 'Mot de passe modifié. <a href="transport-dashboard.html">Se connecter</a>';
+      } else { msg.className = 'msg erreur'; msg.textContent = d.erreur || 'Impossible de changer le mot de passe.'; bouton.disabled = false; }
+    } catch (e) { msg.className = 'msg erreur'; msg.textContent = 'Serveur injoignable, réessayez dans une minute.'; bouton.disabled = false; }
+  });
+</script>
+</body>
+</html>
