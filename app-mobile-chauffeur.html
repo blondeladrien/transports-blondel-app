@@ -1077,7 +1077,7 @@
     localStorage.setItem('authTokenChauffeur', token);
     const monChauffeur = await reponseMoi.json();
     const missions = await reponseMissions.json();
-    const tracteursFlotte = await reponseTracteurs.json();
+    const tracteursFlotte = (await reponseTracteurs.json()).filter(t => t.actif !== 0);
     const remorquesFlotte = await reponseRemorques.json();
     const compte = await chargerCompteDepuisAPI(monChauffeur, missions);
     afficherEspacePersonnel(compte);
