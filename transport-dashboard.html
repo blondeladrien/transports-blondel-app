@@ -2948,17 +2948,21 @@
           <td>
             <div style="display:flex; gap:6px;">
               <button class="btn-delete-row btn-assign-chauffeur" title="Modifier le chauffeur attitré">🔄</button>
+              <button class="btn-delete-row btn-actif-vehicule" title="Mettre ce tracteur en inactif (il reste enregistré avec tout son historique)">⏸</button>
               <button class="btn-delete-row btn-planifier-ct" title="Planifier le contrôle technique">📅</button>
               <button class="btn-delete-row" title="Supprimer">🗑</button>
             </div>
           </td>
         `;
         document.getElementById('tracteur-tbody').appendChild(tr);
+        if (t.actif === 0) { tr.dataset.actif = '0'; const bA = tr.querySelector('.btn-actif-vehicule'); bA.textContent = '▶'; bA.title = 'Réactiver ce tracteur'; }
         updateVehiculeStatus(tr);
-        const opt1 = document.createElement('option'); opt1.textContent = t.immatriculation;
-        document.getElementById('remorque-tracteur').appendChild(opt1);
-        const opt2 = document.createElement('option'); opt2.textContent = t.immatriculation;
-        document.getElementById('plein-vehicule').appendChild(opt2);
+        if (t.actif !== 0) {
+          const opt1 = document.createElement('option'); opt1.textContent = t.immatriculation;
+          document.getElementById('remorque-tracteur').appendChild(opt1);
+          const opt2 = document.createElement('option'); opt2.textContent = t.immatriculation;
+          document.getElementById('plein-vehicule').appendChild(opt2);
+        }
       });
     }
 
@@ -3539,7 +3543,7 @@
 
   function updateSidebarCompteurs() {
     const nbChauffeurs = document.querySelectorAll('#chauffeur-tbody tr').length;
-    const nbVehicules = document.querySelectorAll('#tracteur-tbody tr').length + document.querySelectorAll('#remorque-tbody tr').length;
+    const nbVehicules = document.querySelectorAll('#tracteur-tbody tr:not([data-actif="0"])').length + document.querySelectorAll('#remorque-tbody tr').length;
     document.getElementById('sidebar-compteurs').textContent =
       `${nbChauffeurs} chauffeur${nbChauffeurs > 1 ? 's' : ''} actif${nbChauffeurs > 1 ? 's' : ''} · ${nbVehicules} véhicule${nbVehicules > 1 ? 's' : ''}`;
   }
@@ -5043,6 +5047,8 @@
   function updateVehiculeStatus(row) {
     const cell = row.querySelector('.statut-cell');
     if (!cell) return;
+    row.style.opacity = row.dataset.actif === '0' ? '0.55' : '';
+    if (row.dataset.actif === '0') { cell.innerHTML = `<span class="chip"><span class="chip-dot"></span> Inactif</span>`; return; }
     const rdv = row.dataset.rdv;
 
     if (rdv) {
@@ -5153,6 +5159,30 @@
     closeCtModal();
   });
 
+  // Met un tracteur en inactif (ou le réactive) : il reste enregistré avec tout son historique (TICPE, pleins...)
+  function basculerTracteurActif(row) {
+    const immat = row.querySelector('td:nth-child(1)').textContent;
+    const devientInactif = row.dataset.actif !== '0';
+    const appliquer = async () => {
+      if (row.dataset.serverId && apiDisponible) {
+        const r = await appelApi(`/tracteurs/${row.dataset.serverId}`, { method: 'PATCH', body: JSON.stringify({ actif: devientInactif ? 0 : 1 }) });
+        if (!r) return;
+      }
+      const btn = row.querySelector('.btn-actif-vehicule');
+      if (devientInactif) {
+        row.dataset.actif = '0'; btn.textContent = '▶'; btn.title = 'Réactiver ce tracteur';
+        const cell = row.querySelector('.chauffeur-attitre-cell'); if (cell) cell.textContent = 'Non attribué';
+        ['plein-vehicule', 'remorque-tracteur'].forEach(id => { [...document.getElementById(id).options].forEach(o => { if (o.textContent === immat) o.remove(); }); });
+      } else {
+        delete row.dataset.actif; btn.textContent = '⏸'; btn.title = 'Mettre ce tracteur en inactif (il reste enregistré avec tout son historique)';
+        ['plein-vehicule', 'remorque-tracteur'].forEach(id => { const o = document.createElement('option'); o.textContent = immat; document.getElementById(id).appendChild(o); });
+      }
+      updateVehiculeStatus(row); updateSidebarCompteurs();
+    };
+    if (devientInactif) showConfirm(`Mettre ${immat} en inactif ? Il reste enregistré avec toutes ses données (TICPE, pleins...), mais n'est plus proposé aux chauffeurs et perd son chauffeur attitré.`, appliquer);
+    else appliquer();
+  }
+
   function handleVehiculeTbodyClick(e) {
     const kmCell = e.target.closest('.km-cell');
     if (kmCell && !kmCell.querySelector('input')) {
@@ -5213,8 +5243,10 @@
       ctOverlay.classList.add('active');
       return;
     }
+    const actifBtn = e.target.closest('.btn-actif-vehicule');
+    if (actifBtn) { basculerTracteurActif(actifBtn.closest('tr')); return; }
     const delBtn = e.target.closest('.btn-delete-row');
-    if (delBtn && !delBtn.classList.contains('btn-planifier-ct')) {
+    if (delBtn && !delBtn.classList.contains('btn-planifier-ct') && !delBtn.classList.contains('btn-assign-chauffeur') && !delBtn.classList.contains('btn-assign-chauffeur-remorque')) {
       const row = delBtn.closest('tr');
       const immat = row.querySelector('td:nth-child(1)').textContent;
       const estTracteur = row.closest('tbody').id === 'tracteur-tbody';
@@ -5440,6 +5472,7 @@
       <td>
         <div style="display:flex; gap:6px;">
           <button class="btn-delete-row btn-assign-chauffeur" title="Modifier le chauffeur attitré">🔄</button>
+          <button class="btn-delete-row btn-actif-vehicule" title="Mettre ce tracteur en inactif (il reste enregistré avec tout son historique)">⏸</button>
           <button class="btn-delete-row btn-planifier-ct" title="Planifier le contrôle technique">📅</button>
           <button class="btn-delete-row" title="Supprimer">🗑</button>
         </div>
