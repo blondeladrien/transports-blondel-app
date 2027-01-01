@@ -349,6 +349,19 @@
     box-shadow:0 8px 30px rgba(0,0,0,.45); padding:6px; gap:2px;}
   .bottom-nav-item{padding:8px 2px 7px; border-radius:16px; font-size:10.5px; gap:3px;}
   .bottom-nav-item.active{background:rgba(62,111,191,.24); color:#A9C1F2;}
+
+  /* Plus de barre du bas : tout part de l'accueil */
+  .bottom-nav{display:none !important;}
+  .home-content{padding-bottom:40px;}
+  .tuile.t-admin svg{color:#A78BFA;}
+  .tuile.t-admin{grid-column:1/-1; min-height:0; flex-direction:row; align-items:center; justify-content:flex-start; gap:14px; padding:18px 16px;}
+  .retour-barre{display:none; align-items:center; gap:10px; position:sticky; top:0; z-index:20; background:var(--bg); padding:10px 0 12px; margin:0 0 4px;}
+  .retour-barre.visible{display:flex;}
+  #mobile-view-lettres .card-title{display:none;}
+  .retour-barre button{width:44px; height:44px; border:none; border-radius:14px; background:var(--panel); color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;}
+  .retour-barre button:active{transform:scale(.95);}
+  .retour-barre svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
+  .retour-barre span{font-size:18px; font-weight:600; letter-spacing:-.01em;}
 </style>
 </head>
 <body>
@@ -394,6 +407,11 @@
     <div class="home-content">
       <div class="confirm-banner" id="confirm-banner">Clôture envoyée au modérateur ✓</div>
 
+      <div class="retour-barre" id="retour-barre">
+        <button type="button" id="btn-retour-accueil" aria-label="Retour à l'accueil"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span id="retour-titre"></span>
+      </div>
+
       <div class="mobile-view active" id="mobile-view-accueil">
         <div class="action-suivante" id="action-suivante">
           <div class="as-label">Étape suivante</div>
@@ -405,6 +423,7 @@
           <button type="button" class="tuile t-achats" data-aller="achats"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12.5a1 1 0 0 1-1 .9H8a1 1 0 0 1-1-.9L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Achats</span></button>
           <button type="button" class="tuile t-lettres" data-aller="lettres"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span>Lettre de voiture</span></button>
           <button type="button" class="tuile t-cloture" data-aller="cloture"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/></svg><span>Clôture</span></button>
+          <button type="button" class="tuile t-admin" data-aller="administratif"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c0-1.7 1.5-2.8 3-2.8s3 1.1 3 2.8"/><path d="M14.5 10h4M14.5 13h4"/></svg><span>Administratif</span></button>
         </div>
         <div class="card">
           <div class="card-title">Missions</div>
@@ -640,6 +659,9 @@
           </div>
           <button class="btn-secondary" id="btn-cloturer">Envoyer ma clôture de journée</button>
         </div>
+      </div>
+
+      <div class="mobile-view" id="mobile-view-lettres">
         <div class="card" id="carte-lettres-voiture">
           <div class="card-title">Lettres de voiture</div>
           <div class="file-name" style="margin-bottom:10px;">Photographiez votre lettre de voiture (une photo par page). Elle est envoyée directement au modérateur.<br>Pour un rendu net : <b>sans flash</b>, feuille posée à plat sur une table, bien éclairée, en entier dans la photo.</div>
@@ -750,6 +772,7 @@
         <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/></svg></span>
         Clôture
       </button>
+      <button class="bottom-nav-item" data-mobile-view="lettres" hidden aria-hidden="true" tabindex="-1">Lettres</button>
       <button class="bottom-nav-item" data-mobile-view="administratif">
         <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c0-1.7 1.5-2.8 3-2.8s3 1.1 3 2.8"/><path d="M14.5 10h4M14.5 13h4"/></svg></span>
         Admin.
@@ -1953,9 +1976,21 @@
       else { const i = document.getElementById('km-depart-input'); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => i.focus(), 350); }
     });
     document.querySelectorAll('.tuile').forEach(t => t.addEventListener('click', () => {
-      if (t.dataset.aller === 'lettres') { allerA('cloture'); setTimeout(() => { const c = document.getElementById('carte-lettres-voiture'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
-      else allerA(t.dataset.aller);
+      allerA(t.dataset.aller);
+      try { history.pushState({ vue: t.dataset.aller }, ''); } catch (e) {}
     }));
+    // Barre « retour » : visible dès qu'on n'est plus sur l'accueil
+    const TITRES = { plein: 'Plein carburant', achats: 'Achats', lettres: 'Lettres de voiture', cloture: 'Clôture de journée', administratif: 'Administratif' };
+    function majRetour() {
+      const actif = document.querySelector('.mobile-view.active');
+      const vue = actif ? actif.id.replace('mobile-view-', '') : 'accueil';
+      document.getElementById('retour-barre').classList.toggle('visible', vue !== 'accueil');
+      document.getElementById('retour-titre').textContent = TITRES[vue] || '';
+    }
+    document.querySelectorAll('.mobile-view').forEach(v => new MutationObserver(majRetour).observe(v, { attributes: true, attributeFilter: ['class'] }));
+    document.getElementById('btn-retour-accueil').addEventListener('click', () => { allerA('accueil'); });
+    window.addEventListener('popstate', () => { const a = document.getElementById('mobile-view-accueil'); if (!a.classList.contains('active')) allerA('accueil'); });
+    majRetour();
     const obs = (id, fn) => new MutationObserver(fn).observe(document.getElementById(id), { childList: true, characterData: true, subtree: true });
     obs('km-depart-affiche', majActionSuivante); obs('home-tracteur', majPlaque);
     majActionSuivante(); majPlaque();
