@@ -31,10 +31,10 @@
     --info: #6C9CFF;
   }
   *{box-sizing:border-box; margin:0; padding:0; max-width:100%;}
+  html{overflow-x:hidden;}
   html, body{
     width:100%;
     max-width:100vw;
-    overflow-x:hidden;
     /* Le document défile normalement, comme n'importe quelle page web classique —
        plus besoin de calculer une hauteur d'écran exacte. */
   }
@@ -411,6 +411,8 @@
   .msg-trajet-btns{display:flex; gap:8px;}
   .msg-trajet-btns button{flex:1; border:none; border-radius:12px; padding:12px; font-size:14px; font-weight:600; cursor:pointer; background:var(--panel-2); color:var(--text);}
   .msg-trajet-btns button:last-child{background:var(--accent); color:#fff;}
+  body{overflow-x:clip;}
+  .retour-barre{position:sticky; top:0; top:env(safe-area-inset-top,0px); z-index:40;}
 </style>
 </head>
 <body>
