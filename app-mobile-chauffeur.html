@@ -12,7 +12,7 @@
 <script>
   try {
     var _th = localStorage.getItem('themeChauffeur');
-    if (_th === 'gris' || _th === 'blanc') document.documentElement.setAttribute('data-theme', _th);
+    if (_th === 'fonce' || _th === 'gris' || _th === 'blanc') document.documentElement.setAttribute('data-theme', _th);
     var _tt = parseFloat(localStorage.getItem('tailleTexteChauffeur'));
     if (_tt > 1) document.documentElement.style.setProperty('--zoom-texte', _tt);
   } catch (e) {}
@@ -423,6 +423,9 @@
   .retour-barre{position:sticky; top:0; top:env(safe-area-inset-top,0px); z-index:40;}
 
   /* ============ Réglages + thèmes clairs ============ */
+  html[data-theme="fonce"]{ --bg:#23272E; --panel:#313640; --panel-2:#292D35; --line:#434A56; --text:#EEF1F5; --text-dim:#A3ADBB; --accent:#4577C7; --accent-2:#6C96E6; }
+  html[data-theme="fonce"] input[type="checkbox"]{border-color:#6B7686;}
+  #reg-theme{display:grid; grid-template-columns:1fr 1fr;}
   html[data-theme="gris"]{ --bg:#E6E9EE; --panel:#F5F6F8; --panel-2:#DBE0E7; --line:#C7CED8; --text:#18202C; --text-dim:#566274; --accent:#2F62B5; --accent-2:#2F62B5; }
   html[data-theme="blanc"]{ --bg:#FFFFFF; --panel:#F0F2F5; --panel-2:#E4E8EE; --line:#D3D9E1; --text:#121925; --text-dim:#566274; --accent:#2F62B5; --accent-2:#2F62B5; }
   html[data-theme="gris"] .btn-secondary, html[data-theme="blanc"] .btn-secondary,
@@ -820,6 +823,7 @@
           <div class="card-title">Apparence</div>
           <div class="reg-choix" id="reg-theme">
             <button type="button" data-theme-choix="sombre"><i class="pastille" style="background:#0E1116"></i>Sombre</button>
+            <button type="button" data-theme-choix="fonce"><i class="pastille" style="background:#23272E"></i>Gris foncé</button>
             <button type="button" data-theme-choix="gris"><i class="pastille" style="background:#E6E9EE"></i>Gris clair</button>
             <button type="button" data-theme-choix="blanc"><i class="pastille" style="background:#FFFFFF"></i>Blanc</button>
           </div>
@@ -2193,7 +2197,7 @@
     $('reg-photo-retirer').addEventListener('click', () => { try { localStorage.removeItem(clePhoto()); } catch (e) {} appliquerPhoto(); });
 
     // Apparence
-    const COULEURS = { sombre: '#000F2F', gris: '#E6E9EE', blanc: '#FFFFFF' };
+    const COULEURS = { sombre: '#000F2F', fonce: '#23272E', gris: '#E6E9EE', blanc: '#FFFFFF' };
     function marquer() {
       const th = document.documentElement.getAttribute('data-theme') || 'sombre';
       document.querySelectorAll('#reg-theme button').forEach(b => b.classList.toggle('actif', b.dataset.themeChoix === th));
