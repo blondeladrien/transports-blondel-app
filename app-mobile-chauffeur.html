@@ -372,6 +372,45 @@
   .retour-barre button:active{transform:scale(.95);}
   .retour-barre svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
   .retour-barre span{font-size:18px; font-weight:600; letter-spacing:-.01em;}
+
+  /* Messagerie */
+  .tuile.t-msg{grid-column:1/-1; min-height:0; flex-direction:row; align-items:center; justify-content:flex-start; gap:14px; padding:18px 16px; position:relative;}
+  .tuile.t-msg svg{color:#38BDF8;}
+  .tuile.t-msg small{display:block; font-size:11px; font-weight:400; color:var(--text-dim); margin-top:2px;}
+  .tuile-badge{position:absolute; right:14px; top:50%; transform:translateY(-50%); background:#EF5A63; color:#fff; font-style:normal; font-size:12px; font-weight:700; min-width:24px; height:24px; padding:0 7px; border-radius:12px; display:flex; align-items:center; justify-content:center;}
+  .tuile-badge[hidden]{display:none;}
+  #mobile-view-messagerie{padding-bottom:110px;}
+  .msg-liste{display:flex; flex-direction:column; gap:6px;}
+  .msg-vide{color:var(--text-dim); text-align:center; padding:40px 10px; font-size:14px;}
+  .msg-jour{align-self:center; font-size:11px; color:var(--text-dim); background:var(--panel); border-radius:10px; padding:3px 10px; margin:8px 0 2px;}
+  .msg{max-width:84%; border-radius:18px; padding:9px 13px; font-size:15px; line-height:1.4; word-wrap:break-word; overflow-wrap:anywhere; background:var(--panel);}
+  .msg.moi{align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:6px;}
+  .msg.autre{align-self:flex-start; border-bottom-left-radius:6px;}
+  .msg .msg-nom{font-size:12px; font-weight:700; margin-bottom:2px;}
+  .msg .msg-heure{font-size:10.5px; opacity:.6; margin-top:3px; text-align:right; display:flex; justify-content:flex-end; gap:8px;}
+  .msg a{color:inherit; text-decoration:underline; text-underline-offset:2px;}
+  .msg .msg-suppr{background:none; border:none; color:inherit; opacity:.75; font-size:10.5px; cursor:pointer; padding:0; text-decoration:underline;}
+  .msg-carte{display:flex; align-items:center; gap:10px; margin:2px 0 4px;}
+  .msg-carte svg{width:28px; height:28px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0;}
+  .msg-carte b{display:block; font-size:14px;}
+  .msg-carte small{display:block; font-size:12.5px; opacity:.85;}
+  .msg-maps{display:block; text-align:center; text-decoration:none !important; background:rgba(255,255,255,.18); border-radius:12px; padding:9px; font-weight:600; font-size:13.5px; margin-top:6px;}
+  .msg.autre .msg-maps{background:rgba(62,111,191,.22); color:#A9C1F2;}
+  .msg-compo{position:fixed; left:0; right:0; bottom:0; z-index:30; background:var(--bg); padding:10px 12px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line);}
+  .msg-ligne{display:flex; gap:8px; align-items:center;}
+  .msg-ligne button{width:44px; height:44px; border:none; border-radius:14px; background:var(--panel); color:#A9C1F2; display:flex; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer;}
+  .msg-ligne button svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+  .msg-ligne button.msg-send{background:var(--accent); color:#fff;}
+  .msg-ligne input{flex:1; min-width:0; background:var(--panel); border:1px solid transparent; color:var(--text); font-size:16px; padding:12px 14px; border-radius:22px;}
+  .msg-ligne input:focus{outline:none; border-color:var(--accent-2);}
+  .msg-statut{font-size:12px; color:var(--text-dim); padding:0 4px 6px; min-height:0;}
+  .msg-statut:empty{display:none;}
+  .msg-trajet{background:var(--panel); border-radius:16px; padding:12px; margin-bottom:8px; display:flex; flex-direction:column; gap:8px;}
+  .msg-trajet[hidden]{display:none;}
+  .msg-trajet input{background:var(--panel-2); border:1px solid transparent; color:var(--text); font-size:16px; padding:12px 14px; border-radius:12px;}
+  .msg-trajet-btns{display:flex; gap:8px;}
+  .msg-trajet-btns button{flex:1; border:none; border-radius:12px; padding:12px; font-size:14px; font-weight:600; cursor:pointer; background:var(--panel-2); color:var(--text);}
+  .msg-trajet-btns button:last-child{background:var(--accent); color:#fff;}
 </style>
 </head>
 <body>
@@ -433,6 +472,7 @@
           <button type="button" class="tuile t-achats" data-aller="achats"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12.5a1 1 0 0 1-1 .9H8a1 1 0 0 1-1-.9L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Achats</span></button>
           <button type="button" class="tuile t-lettres" data-aller="lettres"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span>Lettre de voiture</span></button>
           <button type="button" class="tuile t-cloture" data-aller="cloture"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/></svg><span>Clôture</span></button>
+          <button type="button" class="tuile t-msg" data-aller="messagerie"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 10h8M8 13h5"/></svg><span>Messagerie <small>Discuter avec les collègues</small></span><em class="tuile-badge" id="msg-badge" hidden>0</em></button>
           <button type="button" class="tuile t-admin" data-aller="administratif"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c0-1.7 1.5-2.8 3-2.8s3 1.1 3 2.8"/><path d="M14.5 10h4M14.5 13h4"/></svg><span>Administratif</span></button>
         </div>
         <div class="card">
@@ -671,6 +711,24 @@
         </div>
       </div>
 
+      <div class="mobile-view" id="mobile-view-messagerie">
+        <div class="msg-liste" id="msg-liste"><div class="msg-vide">Aucun message pour l'instant. Écrivez le premier !</div></div>
+        <div class="msg-compo" id="msg-compo">
+          <div class="msg-trajet" id="msg-trajet" hidden>
+            <input type="text" id="msg-depart" placeholder="Départ (ville, adresse…)" maxlength="200">
+            <input type="text" id="msg-arrivee" placeholder="Arrivée (ville, adresse…)" maxlength="200">
+            <div class="msg-trajet-btns"><button type="button" id="msg-trajet-annuler">Annuler</button><button type="button" id="msg-trajet-envoyer">Partager l'itinéraire</button></div>
+          </div>
+          <div class="msg-statut" id="msg-statut"></div>
+          <div class="msg-ligne">
+            <button type="button" id="msg-btn-pos" aria-label="Partager ma position" title="Partager ma position"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg></button>
+            <button type="button" id="msg-btn-trajet" aria-label="Partager un itinéraire" title="Partager un itinéraire"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></svg></button>
+            <input type="text" id="msg-input" placeholder="Votre message…" maxlength="1000" autocomplete="off" enterkeyhint="send">
+            <button type="button" id="msg-envoyer" class="msg-send" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M4 12 20 4l-4 16-4.5-6.5L4 12Z"/><path d="M11.5 13.5 20 4"/></svg></button>
+          </div>
+        </div>
+      </div>
+
       <div class="mobile-view" id="mobile-view-lettres">
         <div class="card" id="carte-lettres-voiture">
           <div class="card-title">Lettres de voiture</div>
@@ -782,6 +840,7 @@
         <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/></svg></span>
         Clôture
       </button>
+      <button class="bottom-nav-item" data-mobile-view="messagerie" hidden aria-hidden="true" tabindex="-1">Messagerie</button>
       <button class="bottom-nav-item" data-mobile-view="lettres" hidden aria-hidden="true" tabindex="-1">Lettres</button>
       <button class="bottom-nav-item" data-mobile-view="administratif">
         <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c0-1.7 1.5-2.8 3-2.8s3 1.1 3 2.8"/><path d="M14.5 10h4M14.5 13h4"/></svg></span>
@@ -1990,7 +2049,7 @@
       try { history.pushState({ vue: t.dataset.aller }, ''); } catch (e) {}
     }));
     // Barre « retour » : visible dès qu'on n'est plus sur l'accueil
-    const TITRES = { plein: 'Plein carburant', achats: 'Achats', lettres: 'Lettres de voiture', cloture: 'Clôture de journée', administratif: 'Administratif' };
+    const TITRES = { plein: 'Plein carburant', achats: 'Achats', messagerie: 'Messagerie', lettres: 'Lettres de voiture', cloture: 'Clôture de journée', administratif: 'Administratif' };
     function majRetour() {
       const actif = document.querySelector('.mobile-view.active');
       const vue = actif ? actif.id.replace('mobile-view-', '') : 'accueil';
@@ -2004,6 +2063,123 @@
     const obs = (id, fn) => new MutationObserver(fn).observe(document.getElementById(id), { childList: true, characterData: true, subtree: true });
     obs('km-depart-affiche', majActionSuivante); obs('home-tracteur', majPlaque);
     majActionSuivante(); majPlaque();
+  })();
+
+
+  // --- Messagerie générale des chauffeurs ---
+  (function(){
+    const VUE = document.getElementById('mobile-view-messagerie');
+    let signature = '', minuteurVue = null, dernierId = 0;
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const lier = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>');
+    const couleurNom = (nom) => { let h = 0; for (const c of String(nom)) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + h + ',65%,72%)'; };
+    const cleVu = () => 'msgVu_' + ((compteActuel && compteActuel.nom) || '');
+    const vuJusque = () => parseInt(localStorage.getItem(cleVu()) || '0', 10);
+    const ouverte = () => VUE.classList.contains('active');
+    const statut = (t) => { document.getElementById('msg-statut').textContent = t || ''; };
+    const dateMsg = (m) => new Date(String(m.cree_le).replace(' ', 'T') + 'Z');
+    const SVG_PIN = '<svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+    const SVG_ROUTE = '<svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></svg>';
+
+    function contenu(m) {
+      if (m.type === 'position') {
+        const u = 'https://www.google.com/maps?q=' + encodeURIComponent(m.latitude + ',' + m.longitude);
+        return '<div class="msg-carte">' + SVG_PIN + '<div><b>Position partagée</b><small>' + m.latitude.toFixed(4) + ', ' + m.longitude.toFixed(4) + '</small></div></div><a class="msg-maps" href="' + u + '" target="_blank" rel="noopener noreferrer">Ouvrir dans Maps</a>';
+      }
+      if (m.type === 'trajet') {
+        const u = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(m.depart) + '&destination=' + encodeURIComponent(m.arrivee) + '&travelmode=driving';
+        return '<div class="msg-carte">' + SVG_ROUTE + '<div><b>Itinéraire</b><small>' + esc(m.depart) + ' → ' + esc(m.arrivee) + '</small></div></div><a class="msg-maps" href="' + u + '" target="_blank" rel="noopener noreferrer">Ouvrir l\'itinéraire</a>';
+      }
+      return lier(m.texte);
+    }
+
+    function afficher(msgs) {
+      const sig = msgs.map(m => m.id).join(',');
+      if (sig === signature) return;
+      const premiere = signature === '';
+      const bas = (window.innerHeight + window.scrollY) >= document.body.scrollHeight - 160;
+      signature = sig;
+      const liste = document.getElementById('msg-liste');
+      if (!msgs.length) { liste.innerHTML = '<div class="msg-vide">Aucun message pour l\'instant. Écrivez le premier !</div>'; return; }
+      let html = '', jour = '';
+      msgs.forEach(m => {
+        const d = dateMsg(m), j = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+        if (j !== jour) { jour = j; const auj = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); html += '<div class="msg-jour">' + (j === auj ? 'Aujourd\'hui' : j.replace(/^./, c => c.toUpperCase())) + '</div>'; }
+        const h = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        html += '<div class="msg ' + (m.moi ? 'moi' : 'autre') + '" data-id="' + m.id + '">' +
+          (m.moi ? '' : '<div class="msg-nom" style="color:' + couleurNom(m.auteur) + '">' + esc(m.auteur) + '</div>') +
+          contenu(m) + '<div class="msg-heure"><span>' + h + '</span>' + (m.moi ? '<button type="button" class="msg-suppr" data-suppr="' + m.id + '">Supprimer</button>' : '') + '</div></div>';
+      });
+      liste.innerHTML = html;
+      dernierId = msgs[msgs.length - 1].id;
+      if (ouverte()) localStorage.setItem(cleVu(), String(dernierId));
+      if (premiere || bas || msgs[msgs.length - 1].moi) window.scrollTo({ top: document.body.scrollHeight });
+    }
+
+    async function rafraichir() {
+      const msgs = await appelApi('/messages');
+      if (Array.isArray(msgs)) afficher(msgs);
+    }
+
+    async function majBadge() {
+      const badge = document.getElementById('msg-badge');
+      if (!authToken || !compteActuel || document.hidden) return;
+      if (ouverte()) { badge.hidden = true; return; }
+      const init = localStorage.getItem(cleVu());
+      const r = await appelApi('/messages/non-lus?apres=' + (init === null ? 0 : parseInt(init, 10)));
+      if (!r) return;
+      if (init === null) { localStorage.setItem(cleVu(), String(r.dernier_id)); badge.hidden = true; return; }
+      badge.textContent = r.nombre > 99 ? '99+' : String(r.nombre);
+      badge.hidden = r.nombre === 0;
+    }
+
+    new MutationObserver(() => {
+      clearInterval(minuteurVue);
+      if (ouverte()) {
+        signature = ''; document.getElementById('msg-badge').hidden = true;
+        rafraichir(); minuteurVue = setInterval(() => { if (!document.hidden) rafraichir(); }, 5000);
+        setTimeout(() => document.getElementById('msg-input').focus({ preventScroll: true }), 400);
+      } else { majBadge(); }
+    }).observe(VUE, { attributes: true, attributeFilter: ['class'] });
+    setInterval(majBadge, 30000); setTimeout(majBadge, 3500);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { majBadge(); if (ouverte()) rafraichir(); } });
+
+    async function envoyer(corps) {
+      const r = await appelApi('/messages', { method: 'POST', body: JSON.stringify(corps) });
+      if (!r) { statut('Envoi impossible (connexion ou trop de messages). Réessayez.'); return false; }
+      statut(''); await rafraichir(); return true;
+    }
+    const entree = document.getElementById('msg-input');
+    async function envoyerTexte() {
+      const t = entree.value.trim(); if (!t) return;
+      entree.value = '';
+      if (!(await envoyer({ type: 'texte', texte: t }))) entree.value = t;
+    }
+    document.getElementById('msg-envoyer').addEventListener('click', envoyerTexte);
+    entree.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); envoyerTexte(); } });
+
+    document.getElementById('msg-btn-pos').addEventListener('click', () => {
+      if (!navigator.geolocation) { statut('La localisation n\'est pas disponible sur ce téléphone.'); return; }
+      if (!window.confirm('Partager votre position actuelle avec tous les chauffeurs ?')) return;
+      statut('Recherche de votre position…');
+      navigator.geolocation.getCurrentPosition(
+        (p) => envoyer({ type: 'position', latitude: p.coords.latitude, longitude: p.coords.longitude }),
+        () => statut('Position introuvable : autorisez la localisation pour cette application.'),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+    });
+    const formTrajet = document.getElementById('msg-trajet');
+    document.getElementById('msg-btn-trajet').addEventListener('click', () => { formTrajet.hidden = !formTrajet.hidden; if (!formTrajet.hidden) document.getElementById('msg-depart').focus(); });
+    document.getElementById('msg-trajet-annuler').addEventListener('click', () => { formTrajet.hidden = true; });
+    document.getElementById('msg-trajet-envoyer').addEventListener('click', async () => {
+      const d = document.getElementById('msg-depart').value.trim(), a = document.getElementById('msg-arrivee').value.trim();
+      if (!d || !a) { statut('Indiquez le départ et l\'arrivée.'); return; }
+      if (await envoyer({ type: 'trajet', depart: d, arrivee: a })) { document.getElementById('msg-depart').value = ''; document.getElementById('msg-arrivee').value = ''; formTrajet.hidden = true; }
+    });
+    document.getElementById('msg-liste').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-suppr]'); if (!b) return;
+      if (!window.confirm('Supprimer ce message pour tout le monde ?')) return;
+      await appelApi('/messages/' + b.dataset.suppr, { method: 'DELETE' }); rafraichir();
+    });
   })();
 
   // --- Barre de navigation basse ---
