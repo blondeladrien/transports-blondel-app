@@ -9,6 +9,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@1,800&display=swap">
 <meta name="theme-color" content="#000F2F">
+<script>
+  try {
+    var _th = localStorage.getItem('themeChauffeur');
+    if (_th === 'gris' || _th === 'blanc') document.documentElement.setAttribute('data-theme', _th);
+    var _tt = parseFloat(localStorage.getItem('tailleTexteChauffeur'));
+    if (_tt > 1) document.documentElement.style.setProperty('--zoom-texte', _tt);
+  } catch (e) {}
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -413,6 +421,42 @@
   .msg-trajet-btns button:last-child{background:var(--accent); color:#fff;}
   body{overflow-x:clip;}
   .retour-barre{position:sticky; top:0; top:env(safe-area-inset-top,0px); z-index:40;}
+
+  /* ============ Réglages + thèmes clairs ============ */
+  html[data-theme="gris"]{ --bg:#E6E9EE; --panel:#F5F6F8; --panel-2:#DBE0E7; --line:#C7CED8; --text:#18202C; --text-dim:#566274; --accent:#2F62B5; --accent-2:#2F62B5; }
+  html[data-theme="blanc"]{ --bg:#FFFFFF; --panel:#F0F2F5; --panel-2:#E4E8EE; --line:#D3D9E1; --text:#121925; --text-dim:#566274; --accent:#2F62B5; --accent-2:#2F62B5; }
+  html[data-theme="gris"] .btn-secondary, html[data-theme="blanc"] .btn-secondary,
+  html[data-theme="gris"] .msg-ligne button, html[data-theme="blanc"] .msg-ligne button,
+  html[data-theme="gris"] .msg.autre .msg-maps, html[data-theme="blanc"] .msg.autre .msg-maps{color:#2A56A3;}
+  html[data-theme="gris"] .btn-secondary.validated, html[data-theme="blanc"] .btn-secondary.validated{color:#1B8A57;}
+  html[data-theme="gris"] .msg-ligne button.msg-send, html[data-theme="blanc"] .msg-ligne button.msg-send{color:#fff;}
+  html[data-theme="gris"] select, html[data-theme="blanc"] select{
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23566274' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");}
+  html[data-theme="gris"] input[type="checkbox"], html[data-theme="blanc"] input[type="checkbox"]{border-color:#9AA6B5;}
+  html[data-theme="gris"] .card, html[data-theme="blanc"] .card, html[data-theme="gris"] .tuile, html[data-theme="blanc"] .tuile{box-shadow:0 1px 3px rgba(20,30,50,.10);}
+  html[data-theme="gris"] .btn-logout, html[data-theme="blanc"] .btn-logout{box-shadow:0 1px 3px rgba(20,30,50,.10);}
+  html[data-theme="gris"] .tuile-badge, html[data-theme="blanc"] .tuile-badge{color:#fff;}
+  #screen-home .home-content{zoom:var(--zoom-texte,1);}
+  .avatar{cursor:pointer; background-size:cover; background-position:center;}
+  .avatar.a-photo{color:transparent; font-size:0;}
+  .tuile.t-reg{grid-column:1/-1; min-height:0; flex-direction:row; align-items:center; justify-content:flex-start; gap:14px; padding:18px 16px;}
+  .tuile.t-reg svg{color:#94A3B8;}
+  .tuile.t-reg small{display:block; font-size:11px; font-weight:400; color:var(--text-dim); margin-top:2px;}
+  .reg-photo{display:flex; align-items:center; gap:16px;}
+  .reg-avatar{width:76px; height:76px; border-radius:50%; background:var(--accent); color:#fff; font-size:26px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; background-size:cover; background-position:center;}
+  .reg-avatar.a-photo{color:transparent; font-size:0;}
+  .reg-nom{font-size:17px; font-weight:600; margin-bottom:10px;}
+  .reg-btns{display:flex; gap:8px; flex-wrap:wrap;}
+  .reg-btns button, .reg-choix button, .reg-mdp button{border:none; border-radius:12px; padding:11px 14px; font-size:14px; font-weight:600; cursor:pointer; background:var(--panel-2); color:var(--text); font-family:inherit;}
+  .reg-btns button.principal, .reg-mdp button{background:var(--accent); color:#fff;}
+  .reg-choix{display:flex; gap:8px;}
+  .reg-choix button{flex:1; padding:14px 6px; border:2px solid transparent;}
+  .reg-choix button.actif{border-color:var(--accent); color:var(--accent);}
+  .reg-choix .pastille{display:block; width:28px; height:28px; border-radius:50%; margin:0 auto 8px; border:1px solid rgba(128,128,128,.4);}
+  .reg-mdp{display:flex; flex-direction:column; gap:10px;}
+  .reg-mdp input{width:100%; background:var(--panel-2); border:1px solid transparent; color:var(--text); font-size:16px; padding:13px 14px; border-radius:12px; font-family:inherit;}
+  .reg-mdp .reg-statut{font-size:13px; min-height:18px;}
+  .reg-mdp .reg-statut.ok{color:var(--ok);} .reg-mdp .reg-statut.ko{color:var(--danger);}
 </style>
 </head>
 <body>
@@ -476,6 +520,7 @@
           <button type="button" class="tuile t-cloture" data-aller="cloture"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/></svg><span>Clôture</span></button>
           <button type="button" class="tuile t-msg" data-aller="messagerie"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 10h8M8 13h5"/></svg><span>Messagerie <small>Discuter avec les collègues</small></span><em class="tuile-badge" id="msg-badge" hidden>0</em></button>
           <button type="button" class="tuile t-admin" data-aller="administratif"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c0-1.7 1.5-2.8 3-2.8s3 1.1 3 2.8"/><path d="M14.5 10h4M14.5 13h4"/></svg><span>Administratif</span></button>
+          <button type="button" class="tuile t-reg" data-aller="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Mes réglages <small>Photo, apparence, texte, mot de passe</small></span></button>
         </div>
         <div class="card">
           <div class="card-title">Missions</div>
@@ -759,6 +804,46 @@
         </div>
       </div>
 
+      <div class="mobile-view" id="mobile-view-reglages">
+        <div class="card reg-photo">
+          <div class="reg-avatar" id="reg-avatar">?</div>
+          <div>
+            <div class="reg-nom" id="reg-nom"></div>
+            <div class="reg-btns">
+              <button type="button" class="principal" id="reg-photo-choisir">Choisir une photo</button>
+              <button type="button" id="reg-photo-retirer">Retirer</button>
+            </div>
+          </div>
+          <input type="file" id="reg-photo-input" accept="image/*" hidden>
+        </div>
+        <div class="card">
+          <div class="card-title">Apparence</div>
+          <div class="reg-choix" id="reg-theme">
+            <button type="button" data-theme-choix="sombre"><i class="pastille" style="background:#0E1116"></i>Sombre</button>
+            <button type="button" data-theme-choix="gris"><i class="pastille" style="background:#E6E9EE"></i>Gris clair</button>
+            <button type="button" data-theme-choix="blanc"><i class="pastille" style="background:#FFFFFF"></i>Blanc</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Taille du texte</div>
+          <div class="reg-choix" id="reg-taille">
+            <button type="button" data-taille="1">Normal</button>
+            <button type="button" data-taille="1.12" style="font-size:15px">Grand</button>
+            <button type="button" data-taille="1.25" style="font-size:16px; white-space:nowrap">Très grand</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Changer mon mot de passe</div>
+          <div class="reg-mdp">
+            <input type="password" id="reg-mdp-ancien" placeholder="Mot de passe actuel" autocomplete="current-password">
+            <input type="password" id="reg-mdp-nouveau" placeholder="Nouveau mot de passe (8 caractères minimum)" autocomplete="new-password">
+            <input type="password" id="reg-mdp-confirm" placeholder="Retaper le nouveau mot de passe" autocomplete="new-password">
+            <button type="button" id="reg-mdp-btn">Enregistrer le nouveau mot de passe</button>
+            <div class="reg-statut" id="reg-mdp-statut"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="mobile-view" id="mobile-view-administratif">
         <div class="card">
           <div class="card-title">Mes indemnités</div>
@@ -844,6 +929,7 @@
       </button>
       <button class="bottom-nav-item" data-mobile-view="messagerie" hidden aria-hidden="true" tabindex="-1">Messagerie</button>
       <button class="bottom-nav-item" data-mobile-view="lettres" hidden aria-hidden="true" tabindex="-1">Lettres</button>
+      <button class="bottom-nav-item" data-mobile-view="reglages" hidden aria-hidden="true" tabindex="-1">Réglages</button>
       <button class="bottom-nav-item" data-mobile-view="administratif">
         <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c0-1.7 1.5-2.8 3-2.8s3 1.1 3 2.8"/><path d="M14.5 10h4M14.5 13h4"/></svg></span>
         Admin.
@@ -2051,7 +2137,7 @@
       try { history.pushState({ vue: t.dataset.aller }, ''); } catch (e) {}
     }));
     // Barre « retour » : visible dès qu'on n'est plus sur l'accueil
-    const TITRES = { plein: 'Plein carburant', achats: 'Achats', messagerie: 'Messagerie', lettres: 'Lettres de voiture', cloture: 'Clôture de journée', administratif: 'Administratif' };
+    const TITRES = { plein: 'Plein carburant', achats: 'Achats', messagerie: 'Messagerie', lettres: 'Lettres de voiture', cloture: 'Clôture de journée', administratif: 'Administratif', reglages: 'Mes réglages' };
     function majRetour() {
       const actif = document.querySelector('.mobile-view.active');
       const vue = actif ? actif.id.replace('mobile-view-', '') : 'accueil';
@@ -2065,6 +2151,88 @@
     const obs = (id, fn) => new MutationObserver(fn).observe(document.getElementById(id), { childList: true, characterData: true, subtree: true });
     obs('km-depart-affiche', majActionSuivante); obs('home-tracteur', majPlaque);
     majActionSuivante(); majPlaque();
+  })();
+
+
+  // --- Réglages du chauffeur : photo, apparence, taille du texte, mot de passe ---
+  (function(){
+    const $ = (id) => document.getElementById(id);
+    const nomCourant = () => ($('home-name').textContent || '').trim();
+    const clePhoto = () => 'photoChauffeur_' + nomCourant();
+    const lire = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const ecrire = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+
+    function appliquerPhoto() {
+      const data = lire(clePhoto());
+      [$('home-avatar'), $('reg-avatar')].forEach(el => {
+        el.classList.toggle('a-photo', !!data);
+        el.style.backgroundImage = data ? 'url(' + data + ')' : '';
+      });
+      const ini = $('home-avatar').textContent; $('reg-avatar').textContent = ini;
+      $('reg-nom').textContent = nomCourant();
+      $('reg-photo-retirer').style.display = data ? '' : 'none';
+    }
+    new MutationObserver(appliquerPhoto).observe($('home-name'), { childList: true, characterData: true, subtree: true });
+
+    $('reg-photo-choisir').addEventListener('click', () => $('reg-photo-input').click());
+    $('reg-photo-input').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      const url = URL.createObjectURL(f), img = new Image();
+      img.onload = () => {
+        const T = 256, c = document.createElement('canvas'); c.width = c.height = T;
+        const m = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - m) / 2, sy = (img.naturalHeight - m) / 2;
+        c.getContext('2d').drawImage(img, sx, sy, m, m, 0, 0, T, T);
+        URL.revokeObjectURL(url);
+        if (ecrire(clePhoto(), c.toDataURL('image/jpeg', 0.85))) appliquerPhoto();
+        else showBanner('Photo trop lourde pour ce téléphone, essayez-en une autre.');
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); showBanner('Cette image ne peut pas être lue.'); };
+      img.src = url;
+    });
+    $('reg-photo-retirer').addEventListener('click', () => { try { localStorage.removeItem(clePhoto()); } catch (e) {} appliquerPhoto(); });
+
+    // Apparence
+    const COULEURS = { sombre: '#000F2F', gris: '#E6E9EE', blanc: '#FFFFFF' };
+    function marquer() {
+      const th = document.documentElement.getAttribute('data-theme') || 'sombre';
+      document.querySelectorAll('#reg-theme button').forEach(b => b.classList.toggle('actif', b.dataset.themeChoix === th));
+      const z = parseFloat(lire('tailleTexteChauffeur')) || 1;
+      document.querySelectorAll('#reg-taille button').forEach(b => b.classList.toggle('actif', parseFloat(b.dataset.taille) === z));
+      const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute('content', COULEURS[th]);
+    }
+    document.querySelectorAll('#reg-theme button').forEach(b => b.addEventListener('click', () => {
+      const th = b.dataset.themeChoix;
+      if (th === 'sombre') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', th);
+      ecrire('themeChauffeur', th); marquer();
+    }));
+    document.querySelectorAll('#reg-taille button').forEach(b => b.addEventListener('click', () => {
+      const z = parseFloat(b.dataset.taille);
+      document.documentElement.style.setProperty('--zoom-texte', z); ecrire('tailleTexteChauffeur', String(z)); marquer();
+    }));
+
+    // Mot de passe
+    $('reg-mdp-btn').addEventListener('click', async () => {
+      const st = $('reg-mdp-statut'), dire = (t, ok) => { st.textContent = t; st.className = 'reg-statut ' + (ok ? 'ok' : 'ko'); };
+      const a = $('reg-mdp-ancien').value, n = $('reg-mdp-nouveau').value, c = $('reg-mdp-confirm').value;
+      if (!a || !n) return dire('Remplissez les deux premiers champs.', false);
+      if (n.length < 8) return dire('Le nouveau mot de passe doit faire au moins 8 caractères.', false);
+      if (n !== c) return dire('Les deux nouveaux mots de passe ne sont pas identiques.', false);
+      try {
+        const r = await fetch(`${API_URL}/moi/mot-de-passe`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` }, body: JSON.stringify({ ancien: a, nouveau: n }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return dire(j.erreur || 'Impossible de changer le mot de passe.', false);
+        ['reg-mdp-ancien', 'reg-mdp-nouveau', 'reg-mdp-confirm'].forEach(i => $(i).value = '');
+        dire('Mot de passe modifié ✓', true);
+      } catch (e) { dire('Pas de connexion au serveur.', false); }
+    });
+
+    // Un appui sur la photo ouvre les réglages
+    $('home-avatar').addEventListener('click', () => {
+      const b = document.querySelector('.bottom-nav-item[data-mobile-view="reglages"]'); if (b) b.click();
+      window.scrollTo({ top: 0 }); try { history.pushState({ vue: 'reglages' }, ''); } catch (e) {}
+    });
+    marquer(); appliquerPhoto();
   })();
 
 
