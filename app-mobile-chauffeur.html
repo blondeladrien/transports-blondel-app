@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Transports A.Blondel — Espace chauffeur</title>
 <link rel="manifest" href="manifest-chauffeur.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@1,800&display=swap">
 <meta name="theme-color" content="#000F2F">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -272,10 +275,16 @@
   .topbar > div:nth-child(2){flex:1; min-width:0;}
   .topbar-name{font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .topbar-date{font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  .topbar .plaque{display:none; align-items:stretch; background:#ECEFF6; border-radius:6px; overflow:hidden; border:1px solid #9AA6BD; flex-shrink:0;}
+  .topbar .plaque{display:none; align-items:stretch; position:relative; flex-shrink:0; margin:0 4px 0 2px;
+    background:linear-gradient(180deg,#FFFFFF 0%,#DCE3F1 100%); border-radius:7px; overflow:hidden; transform:skewX(-11deg);
+    border:1.5px solid #0B1A3D; box-shadow:0 0 0 1px rgba(108,150,230,.55), 0 3px 10px rgba(62,111,191,.45);}
   .topbar .plaque.visible{display:flex;}
-  .topbar .plaque i{background:#1E4FB0; width:14px;}
-  .topbar .plaque b{color:#10151B; font-family:'IBM Plex Mono', monospace; font-weight:600; letter-spacing:.04em; padding:4px 6px; font-size:12px;}
+  .topbar .plaque i{width:15px; background:linear-gradient(180deg,#1E56D6,#0A2E8A); display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+  .topbar .plaque i::before{content:"F"; color:#fff; font:800 9px/1 'Barlow Semi Condensed','Arial Narrow',Arial,sans-serif; font-style:normal; transform:skewX(11deg);}
+  .topbar .plaque b{color:#0B1A3D; font-family:'Barlow Semi Condensed','Rajdhani','Arial Narrow','Arial',sans-serif; font-weight:800; font-style:italic; letter-spacing:.09em; padding:3px 10px 3px 7px; font-size:13px; line-height:1.15; text-transform:uppercase;}
+  .topbar .plaque::after{content:""; position:absolute; right:0; top:0; bottom:0; width:9px;
+    background:linear-gradient(90deg,transparent 0 1px,#3E6FBF 1px 3.5px,transparent 3.5px 5px,#0A2E8A 5px 7px,transparent 7px);}
+  .topbar .plaque::before{content:""; position:absolute; left:15px; right:0; bottom:0; height:2.5px; background:linear-gradient(90deg,#1E56D6,#6C96E6);}
   .point-statut{width:9px; height:9px; border-radius:50%; background:var(--ok); display:none; flex-shrink:0;}
   .point-statut.visible{display:block;}
   .btn-logout{margin-left:0; border:none; background:var(--panel); border-radius:12px; padding:10px; display:flex;}
