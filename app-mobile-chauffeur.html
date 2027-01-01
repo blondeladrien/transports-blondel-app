@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Transports A.Blondel — Espace chauffeur</title>
 <link rel="manifest" href="manifest-chauffeur.json">
-<meta name="theme-color" content="#3E6FBF">
+<meta name="theme-color" content="#0E1116">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -246,6 +246,109 @@
   .choix-paiement { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:12px 10px; border-radius:10px;
     border:1px solid var(--line); background:var(--panel-2); color:var(--text); font-family:inherit; font-size:15px; cursor:pointer; }
   .choix-paiement.actif { border-color:var(--accent-2); background:rgba(92,138,221,.18); box-shadow:0 0 0 1px var(--accent-2) inset; font-weight:600; }
+
+  /* ============================================================
+     THÈME « GROSSES TUILES » — habillage uniquement (mêmes fonctions, mêmes identifiants)
+     ============================================================ */
+  :root{
+    --bg:#0E1116; --panel:#1A2029; --panel-2:#10151B; --line:#262E39;
+    --text:#EEF1F5; --text-dim:#8E99A8; --accent:#3E6FBF; --accent-2:#6C96E6;
+    --radius-carte:20px;
+  }
+  body{-webkit-tap-highlight-color:transparent;}
+  input, select, button{font-family:inherit;}
+
+  /* Connexion */
+  #screen-login{background:var(--bg);}
+  .login-logo, .logo-upload-box{border-radius:18px;}
+  .login-brand-name{font-size:22px; font-weight:600; letter-spacing:-.01em;}
+  .btn-primary{background:var(--accent); border-radius:14px; padding:16px; font-size:16px; font-weight:600;}
+  .btn-primary:active{transform:scale(.985);}
+
+  /* En-tête */
+  .topbar{border-bottom:none; padding:20px 16px 6px; gap:9px;}
+  .avatar{width:40px; height:40px; background:var(--accent); color:#fff; font-size:14px;}
+  .topbar > div:nth-child(2){flex:1; min-width:0;}
+  .topbar-name{font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .topbar-date{font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .topbar .plaque{display:none; align-items:stretch; background:#ECEFF6; border-radius:6px; overflow:hidden; border:1px solid #9AA6BD; flex-shrink:0;}
+  .topbar .plaque.visible{display:flex;}
+  .topbar .plaque i{background:#1E4FB0; width:14px;}
+  .topbar .plaque b{color:#10151B; font-family:'IBM Plex Mono', monospace; font-weight:600; letter-spacing:.04em; padding:4px 6px; font-size:12px;}
+  .point-statut{width:9px; height:9px; border-radius:50%; background:var(--ok); display:none; flex-shrink:0;}
+  .point-statut.visible{display:block;}
+  .btn-logout{margin-left:0; border:none; background:var(--panel); border-radius:12px; padding:10px; display:flex;}
+  .topbar .plaque.visible ~ .btn-logout, .topbar .plaque ~ .btn-logout{margin-left:0;}
+
+  .home-content{padding:14px 16px; padding-bottom:120px;}
+
+  /* Carte « étape suivante » et tuiles */
+  .action-suivante{background:var(--accent); border-radius:22px; padding:18px; margin-bottom:12px;}
+  .as-label{font-size:12px; opacity:.85;}
+  .as-titre{font-size:20px; font-weight:600; margin:3px 0 14px; letter-spacing:-.01em;}
+  .as-btn{width:100%; background:#fff; color:#1E4FB0; border:none; border-radius:14px; padding:14px; font-size:15px; font-weight:600; cursor:pointer;}
+  .as-btn:active{transform:scale(.985);}
+  .tuiles{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;}
+  .tuile{background:var(--panel); border:none; border-radius:20px; padding:16px; min-height:104px; text-align:left; color:var(--text); font-size:15px; font-weight:600; cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;}
+  .tuile:active{transform:scale(.97);}
+  .tuile svg{width:30px; height:30px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
+  .tuile.t-plein svg{color:#6C96E6;} .tuile.t-achats svg{color:#45C285;} .tuile.t-lettres svg{color:#F2B134;} .tuile.t-cloture svg{color:#EF5A63;}
+
+  /* Cartes */
+  .card{background:var(--panel); border:none; border-radius:var(--radius-carte); padding:18px; margin-bottom:12px;}
+  .card-title{font-size:15px; font-weight:600; color:var(--text); margin-bottom:14px;}
+  .mission-row, .detail-row{border-bottom:1px solid var(--line);}
+
+  /* Champs */
+  .field label{font-size:12px; margin-bottom:7px;}
+  .field input, .field select, select{
+    width:100%; background-color:var(--panel-2); border:1px solid transparent; color:var(--text);
+    font-size:16px; padding:14px; border-radius:14px; min-height:50px;
+  }
+  .field input:focus, .field select:focus, select:focus{outline:none; border-color:var(--accent-2);}
+  select{
+    -webkit-appearance:none; appearance:none; padding-right:40px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238E99A8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 14px center;
+  }
+  input[type="checkbox"]{
+    -webkit-appearance:none; appearance:none; width:24px !important; height:24px !important; min-height:0 !important; padding:0 !important;
+    border-radius:8px !important; border:2px solid #3A4554; background:transparent; flex-shrink:0; position:relative; cursor:pointer;
+  }
+  input[type="checkbox"]:checked{background:var(--accent); border-color:var(--accent);}
+  input[type="checkbox"]:checked::after{content:""; position:absolute; left:6px; top:2px; width:6px; height:12px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:rotate(45deg);}
+
+  /* Boutons */
+  .btn-secondary{background:rgba(62,111,191,.16); border:none; color:#A9C1F2; border-radius:14px; padding:15px; font-size:15px; font-weight:600;}
+  .btn-secondary:hover{background:rgba(62,111,191,.24);}
+  .btn-secondary:active{transform:scale(.985);}
+  #btn-enregistrer-km-depart, #btn-plein-gazoil, #btn-plein-adblue, #btn-achat-pro, #btn-achat-perso, #btn-cloturer, #btn-changer-vehicule{background:var(--accent); color:#fff;}
+  .btn-secondary.validated{background:rgba(69,194,133,.18); color:var(--ok); border:none;}
+  #btn-deconnexion-chauffeur{background:rgba(239,90,99,.12) !important; border:none !important;}
+
+  /* Onglets Gazoil / AdBlue, Achat pro / perso : bascule en capsule */
+  .plein-tabs{background:var(--panel-2); border-radius:16px; padding:4px; gap:4px;}
+  .plein-tab{border:none; background:transparent; border-radius:12px; padding:12px; font-size:14px;}
+  .plein-tab.active{background:var(--accent); color:#fff;}
+  .choix-paiement{border-radius:14px; padding:15px 10px; background:var(--panel-2); border:1.5px solid transparent;}
+  .choix-paiement.actif{border-color:var(--accent-2); background:rgba(92,138,221,.18); box-shadow:none;}
+
+  /* Étapes de mission, indemnités */
+  .status-btn{border-radius:12px; border:none; padding:13px 4px;}
+  .frais-row{padding:13px 0; font-size:15px; gap:12px;}
+  .total-value{font-size:22px;}
+  .confirm-banner{border-radius:14px;}
+  .chip{border-radius:100px;}
+
+  /* Fenêtres */
+  .mobile-modal{border-radius:22px; border:none; background:var(--panel);}
+  .mobile-modal-foot .btn-ghost{border:none; background:var(--panel-2); border-radius:14px; padding:14px;}
+
+  /* Barre du bas en capsule flottante */
+  .bottom-nav{left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); padding-bottom:0; border:none; border-radius:22px; background:#171C24;
+    box-shadow:0 8px 30px rgba(0,0,0,.45); padding:6px; gap:2px;}
+  .bottom-nav-item{padding:8px 2px 7px; border-radius:16px; font-size:10.5px; gap:3px;}
+  .bottom-nav-item.active{background:rgba(62,111,191,.24); color:#A9C1F2;}
 </style>
 </head>
 <body>
@@ -283,13 +386,26 @@
         <div class="topbar-name" id="home-name">Nathan Lebreau</div>
         <div class="topbar-date">Dimanche 6 septembre 2026</div>
       </div>
-      <button class="btn-logout" id="btn-logout">Déconnexion</button>
+      <div class="plaque" id="plaque-topbar"><i></i><b id="plaque-texte"></b></div>
+      <span class="point-statut" id="point-statut" title="Connecté au serveur"></span>
+      <button class="btn-logout" id="btn-logout" aria-label="Déconnexion" title="Déconnexion"><svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4M20 12H9"/></svg></button>
     </div>
 
     <div class="home-content">
       <div class="confirm-banner" id="confirm-banner">Clôture envoyée au modérateur ✓</div>
 
       <div class="mobile-view active" id="mobile-view-accueil">
+        <div class="action-suivante" id="action-suivante">
+          <div class="as-label">Étape suivante</div>
+          <div class="as-titre" id="as-titre">Saisir le km de départ</div>
+          <button type="button" class="as-btn" id="as-btn">Commencer ma journée</button>
+        </div>
+        <div class="tuiles">
+          <button type="button" class="tuile t-plein" data-aller="plein"><svg viewBox="0 0 24 24"><path d="M5 20V6a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v14"/><path d="M4 20h11"/><path d="M14 10.5h2.2L19 13v5.2a1 1 0 0 1-1 1H17"/><circle cx="17.5" cy="18" r="1.3"/><path d="M8 4v3"/></svg><span>Plein</span></button>
+          <button type="button" class="tuile t-achats" data-aller="achats"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12.5a1 1 0 0 1-1 .9H8a1 1 0 0 1-1-.9L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Achats</span></button>
+          <button type="button" class="tuile t-lettres" data-aller="lettres"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><span>Lettre de voiture</span></button>
+          <button type="button" class="tuile t-cloture" data-aller="cloture"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/></svg><span>Clôture</span></button>
+        </div>
         <div class="card">
           <div class="card-title">Missions</div>
           <div id="liste-missions-accueil"></div>
@@ -1647,9 +1763,12 @@
   });
 
   function showBanner(message) {
+    if (/^Connecté au serveur/.test(message)) { document.getElementById('point-statut').classList.add('visible'); return; }
     const banner = document.getElementById('confirm-banner');
     banner.textContent = message;
     banner.style.display = 'block';
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(() => { banner.style.display = 'none'; }, 5000);
   }
 
   // --- Enregistrement des achats ---
@@ -1811,6 +1930,36 @@
       : "⚠️ Échec de l'envoi — vérifiez votre connexion et réessayez.");
     if (envoiReussi) chargerMaConsommation();
   });
+
+
+  // --- Thème « grosses tuiles » : carte « étape suivante », tuiles, plaque, point de connexion ---
+  (function(){
+    const allerA = (vue) => { const b = document.querySelector('.bottom-nav-item[data-mobile-view="' + vue + '"]'); if (b) b.click(); window.scrollTo({ top: 0 }); };
+    function majActionSuivante() {
+      const txt = (document.getElementById('km-depart-affiche').textContent || '').trim();
+      const kmOk = /\d/.test(txt) && !/non/i.test(txt);
+      const titre = document.getElementById('as-titre'), btn = document.getElementById('as-btn');
+      if (kmOk) { titre.textContent = 'Ma journée est en cours'; btn.textContent = 'Clôturer ma journée'; btn.dataset.action = 'cloture'; }
+      else { titre.textContent = 'Saisir le km de départ'; btn.textContent = 'Commencer ma journée'; btn.dataset.action = 'km'; }
+    }
+    function majPlaque() {
+      const t = (document.getElementById('home-tracteur').textContent || '').trim();
+      const ok = t && t !== '—' && !/non attribu/i.test(t);
+      document.getElementById('plaque-texte').textContent = ok ? t : '';
+      document.getElementById('plaque-topbar').classList.toggle('visible', !!ok);
+    }
+    document.getElementById('as-btn').addEventListener('click', (e) => {
+      if (e.currentTarget.dataset.action === 'cloture') allerA('cloture');
+      else { const i = document.getElementById('km-depart-input'); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => i.focus(), 350); }
+    });
+    document.querySelectorAll('.tuile').forEach(t => t.addEventListener('click', () => {
+      if (t.dataset.aller === 'lettres') { allerA('cloture'); setTimeout(() => { const c = document.getElementById('carte-lettres-voiture'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
+      else allerA(t.dataset.aller);
+    }));
+    const obs = (id, fn) => new MutationObserver(fn).observe(document.getElementById(id), { childList: true, characterData: true, subtree: true });
+    obs('km-depart-affiche', majActionSuivante); obs('home-tracteur', majPlaque);
+    majActionSuivante(); majPlaque();
+  })();
 
   // --- Barre de navigation basse ---
   document.querySelectorAll('.bottom-nav-item').forEach(navBtn => {
