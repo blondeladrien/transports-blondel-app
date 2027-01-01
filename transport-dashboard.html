@@ -526,6 +526,10 @@
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h8M9 17h8"/></svg></span>
         Lettres de voiture <span id="lv-badge" style="display:none; margin-left:6px; background:#d64545; color:#fff; border-radius:10px; padding:1px 7px; font-size:11px;"></span>
       </button>
+      <button class="nav-item reserve-moderateur" data-view="messagerie">
+        <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 10h8M8 13h5"/></svg></span>
+        Messagerie <span id="msg-badge-web" style="display:none; margin-left:6px; background:#d64545; color:#fff; border-radius:10px; padding:1px 7px; font-size:11px;"></span>
+      </button>
       <button class="nav-item" data-view="cloture">
         <span class="nav-icon-wrap"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="19" cy="17" r="2.6"/><path d="M17.8 17l0.9 0.9L20.4 16"/></svg></span>
         Chauffeur
@@ -703,6 +707,24 @@
             <tbody id="chauffeur-tbody"></tbody>
           </table>
           </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-messagerie">
+        <div class="panel" style="max-width:760px;">
+          <div class="panel-head"><h2>Messagerie des chauffeurs</h2><span style="font-size:12px; color:var(--text-dim);">Salon commun : tous les chauffeurs vous lisent</span></div>
+          <div id="mw-liste" style="height:420px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:14px 18px; background:var(--panel-2);"></div>
+          <div id="mw-trajet" style="display:none; gap:8px; flex-wrap:wrap; padding:12px 18px 0;">
+            <input type="text" id="mw-depart" placeholder="Départ (ville, adresse…)" maxlength="200" style="flex:1; min-width:180px; background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:0 12px; height:40px; font-family:inherit; font-size:14px;">
+            <input type="text" id="mw-arrivee" placeholder="Arrivée (ville, adresse…)" maxlength="200" style="flex:1; min-width:180px; background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:0 12px; height:40px; font-family:inherit; font-size:14px;">
+            <button class="btn" id="mw-trajet-envoyer" style="width:auto;">Partager l'itinéraire</button>
+          </div>
+          <div style="display:flex; gap:8px; padding:12px 18px 16px; align-items:center;">
+            <button class="btn-ghost" id="mw-btn-trajet" title="Partager un itinéraire Maps" style="width:auto; padding:0 12px; height:40px;">🧭 Itinéraire</button>
+            <input type="text" id="mw-input" placeholder="Écrire un message à tous les chauffeurs…" maxlength="1000" autocomplete="off" style="flex:1; background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:0 12px; height:40px; font-family:inherit; font-size:14px;">
+            <button class="btn" id="mw-envoyer" style="width:auto;">Envoyer</button>
+          </div>
+          <div id="mw-statut" style="font-size:12px; color:var(--danger,#e5484d); padding:0 18px 12px;"></div>
         </div>
       </div>
 
@@ -3393,6 +3415,7 @@
     'planning-mensuel': 'Planning mensuel',
     vacances: 'Vacances',
     'lettres-voiture': 'Lettres de voiture',
+    messagerie: 'Messagerie des chauffeurs',
     cloture: 'Chauffeur',
     historique: 'Historique',
     vehicules: 'Véhicules',
@@ -3437,6 +3460,7 @@
       if (key === 'g-total') chargerTotalCharges();
       if (key === 'vacances') chargerVacances(true);
       if (key === 'lettres-voiture') chargerLettresVoiture(true);
+      if (key === 'messagerie') ouvrirMessagerieWeb(); else fermerMessagerieWeb();
       if (key === 'g-comptable') chargerAccesComptable();
       if (key === 'g-graphiques') chargerGraphiques();
       if (key === 'g-totalprod') chargerTotalProduits();
@@ -8109,6 +8133,65 @@
     badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none';
   }
   setTimeout(() => { if (!modeComptable) majBadgeLettres(); }, 3000);
+
+
+  // ===== Messagerie des chauffeurs (modérateur : lire, écrire, supprimer n'importe quel message) =====
+  let mwMinuteur = null, mwSignature = '';
+  const mwCouleur = (nom) => { let h = 0; for (const c of String(nom)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},60%,70%)`; };
+  const mwLier = (t) => echapper(t).replace(/(https?:\/\/[^\s<]+)/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer" style="color:inherit; text-decoration:underline;">${u}</a>`);
+  function mwContenu(m) {
+    const btn = (u, txt) => `<a href="${u}" target="_blank" rel="noopener noreferrer" style="display:block; margin-top:6px; text-align:center; background:rgba(120,160,230,.2); border-radius:8px; padding:7px; text-decoration:none; color:inherit; font-weight:500;">${txt}</a>`;
+    if (m.type === 'position') return `<b>📍 Position partagée</b><div style="font-size:12px; opacity:.85;">${Number(m.latitude).toFixed(4)}, ${Number(m.longitude).toFixed(4)}</div>` + btn('https://www.google.com/maps?q=' + encodeURIComponent(m.latitude + ',' + m.longitude), 'Ouvrir dans Maps');
+    if (m.type === 'trajet') return `<b>🧭 Itinéraire</b><div style="font-size:12px; opacity:.85;">${echapper(m.depart)} → ${echapper(m.arrivee)}</div>` + btn('https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(m.depart) + '&destination=' + encodeURIComponent(m.arrivee) + '&travelmode=driving', "Ouvrir l'itinéraire");
+    return mwLier(m.texte);
+  }
+  async function rafraichirMessagerieWeb() {
+    const msgs = await appelApi('/messages'); if (!Array.isArray(msgs)) return;
+    const sig = msgs.map(m => m.id).join(','); if (sig === mwSignature) return;
+    const liste = document.getElementById('mw-liste');
+    const bas = liste.scrollTop + liste.clientHeight >= liste.scrollHeight - 60 || mwSignature === '';
+    mwSignature = sig;
+    liste.innerHTML = msgs.length ? msgs.map(m => {
+      const d = new Date(String(m.cree_le).replace(' ', 'T') + 'Z');
+      const quand = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      return `<div style="max-width:78%; align-self:${m.moi ? 'flex-end' : 'flex-start'}; background:${m.moi ? 'var(--accent)' : 'var(--panel)'}; color:${m.moi ? '#fff' : 'var(--text)'}; border-radius:14px; padding:8px 12px; font-size:14px; overflow-wrap:anywhere;">
+        ${m.moi ? '' : `<div style="font-size:12px; font-weight:600; color:${mwCouleur(m.auteur)};">${echapper(m.auteur)}</div>`}
+        ${mwContenu(m)}
+        <div style="font-size:11px; opacity:.65; margin-top:3px; display:flex; justify-content:flex-end; gap:10px;"><span>${quand}</span><a href="#" data-mw-suppr="${m.id}" style="color:inherit;">Supprimer</a></div></div>`;
+    }).join('') : '<div style="color:var(--text-dim); text-align:center; padding:40px 0;">Aucun message pour l\'instant.</div>';
+    if (bas) liste.scrollTop = liste.scrollHeight;
+    if (msgs.length) localStorage.setItem('mwVu', String(msgs[msgs.length - 1].id));
+  }
+  function ouvrirMessagerieWeb() { mwSignature = ''; clearInterval(mwMinuteur); rafraichirMessagerieWeb(); mwMinuteur = setInterval(() => { if (!document.hidden) rafraichirMessagerieWeb(); }, 5000); document.getElementById('msg-badge-web').style.display = 'none'; }
+  function fermerMessagerieWeb() { clearInterval(mwMinuteur); }
+  async function envoyerMessageWeb(corps) {
+    const r = await appelApi('/messages', { method: 'POST', body: JSON.stringify(corps) });
+    document.getElementById('mw-statut').textContent = r ? '' : "Envoi impossible. Réessayez dans un instant.";
+    if (r) await rafraichirMessagerieWeb();
+    return !!r;
+  }
+  async function envoyerTexteWeb() { const i = document.getElementById('mw-input'), t = i.value.trim(); if (!t) return; i.value = ''; if (!(await envoyerMessageWeb({ type: 'texte', texte: t }))) i.value = t; }
+  document.getElementById('mw-envoyer').addEventListener('click', envoyerTexteWeb);
+  document.getElementById('mw-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); envoyerTexteWeb(); } });
+  document.getElementById('mw-btn-trajet').addEventListener('click', () => { const f = document.getElementById('mw-trajet'); f.style.display = f.style.display === 'flex' ? 'none' : 'flex'; });
+  document.getElementById('mw-trajet-envoyer').addEventListener('click', async () => {
+    const d = document.getElementById('mw-depart').value.trim(), a = document.getElementById('mw-arrivee').value.trim();
+    if (!d || !a) { document.getElementById('mw-statut').textContent = "Indiquez le départ et l'arrivée."; return; }
+    if (await envoyerMessageWeb({ type: 'trajet', depart: d, arrivee: a })) { document.getElementById('mw-depart').value = ''; document.getElementById('mw-arrivee').value = ''; document.getElementById('mw-trajet').style.display = 'none'; }
+  });
+  document.getElementById('mw-liste').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-mw-suppr]'); if (!a) return; e.preventDefault();
+    showConfirm('Supprimer ce message pour tous les chauffeurs ?', async () => { await appelApi('/messages/' + a.dataset.mwSuppr, { method: 'DELETE' }); rafraichirMessagerieWeb(); });
+  });
+  async function majBadgeMessagerieWeb() {
+    if (modeComptable || document.hidden || document.getElementById('view-messagerie').classList.contains('active')) return;
+    const vu = localStorage.getItem('mwVu');
+    const r = await appelApi('/messages/non-lus?apres=' + (vu === null ? 0 : parseInt(vu, 10)));
+    if (!r) return;
+    if (vu === null) { localStorage.setItem('mwVu', String(r.dernier_id)); return; }
+    const b = document.getElementById('msg-badge-web'); b.textContent = r.nombre; b.style.display = r.nombre ? 'inline-block' : 'none';
+  }
+  setInterval(majBadgeMessagerieWeb, 30000); setTimeout(majBadgeMessagerieWeb, 4000);
 
   // Téléchargement d'une lettre de voiture en PDF avec un nom choisi par le modérateur
   const lvIndex = {};
