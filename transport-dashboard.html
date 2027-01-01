@@ -127,6 +127,26 @@
   .brand-sub{font-size:12px; color:var(--text-dim); margin-top:2px;}
   .graph-grille{display:grid; grid-template-columns:repeat(auto-fit,minmax(460px,1fr)); gap:20px; align-items:start;}
   .graph-grille .graph-large{grid-column:1/-1;}
+  /* --- Graphiques 3D (CSS 3D, sans bibliothèque) --- */
+  .g3d-bascule{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden;}
+  .g3d-bascule button{background:var(--panel-2); color:var(--text-dim); border:0; padding:6px 14px; font-size:12px; cursor:pointer; font-family:inherit;}
+  .g3d-bascule button.actif{background:var(--accent); color:#fff;}
+  .g3d-carte{margin-bottom:20px;}
+  .g3d-vue{position:relative; height:430px; overflow:hidden; perspective:1400px; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+    background:radial-gradient(ellipse at 50% 35%, #102040 0%, #070d1c 60%, #04070f 100%); border-radius:0 0 12px 12px;}
+  .g3d-vue:active{cursor:grabbing;}
+  .g3d-monde{position:absolute; left:50%; top:62%; width:0; height:0; transform-style:preserve-3d;}
+  .g3d-sol{position:absolute; background-color:rgba(60,140,255,0.05); border:1px solid rgba(90,170,255,0.55); box-shadow:0 0 40px rgba(60,140,255,0.25);
+    background-image:linear-gradient(rgba(90,170,255,0.30) 1px, transparent 1px), linear-gradient(90deg, rgba(90,170,255,0.30) 1px, transparent 1px); background-size:44px 44px;}
+  .g3d-barre{position:absolute; left:0; top:0; transform-style:preserve-3d;}
+  .g3d-in > div{position:absolute; left:0; top:0; box-sizing:border-box;}
+  .g3d-in{position:absolute; left:0; top:0; transform-style:preserve-3d; transform-origin:0 0; animation:g3dPousse .9s cubic-bezier(.2,.8,.2,1) both;}
+  @keyframes g3dPousse{from{transform:scale3d(1,0.001,1);} to{transform:scale3d(1,1,1);}}
+  .g3d-etiq{position:absolute; left:0; top:0; font-size:10.5px; color:#9fc3ff; white-space:nowrap; text-shadow:0 0 6px rgba(80,160,255,.9); pointer-events:none; transform-origin:0 0;}
+  .g3d-tip{position:absolute; z-index:5; pointer-events:none; background:rgba(8,16,36,0.92); border:1px solid rgba(90,170,255,0.7); color:#e8f1ff; font-size:12px; padding:7px 10px; border-radius:8px; box-shadow:0 0 18px rgba(60,140,255,.35); display:none; line-height:1.45; white-space:nowrap;}
+  .g3d-aide{position:absolute; left:14px; bottom:10px; font-size:11px; color:rgba(159,195,255,0.6); pointer-events:none;}
+  .g3d-leg{position:absolute; right:14px; top:10px; font-size:11px; color:#cfe1ff; display:flex; gap:12px; pointer-events:none;}
+  .g3d-leg i{display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px;}
   .graph-sous{font-size:12px; color:var(--text-dim); margin-top:3px; font-weight:400;}
   .graph-svg{width:100%; height:auto; display:block; overflow:visible;}
   .graph-svg text{fill:var(--text-dim); font-size:11px; font-family:inherit;}
@@ -1639,7 +1659,8 @@
           <div class="panel-head">
             <h2 id="gg-titre">Graphiques</h2>
             <div style="display:flex; gap:8px; align-items:center;">
-              <span style="font-size:12px; color:var(--text-dim);">Exercice</span>
+              <div class="g3d-bascule" id="gg-mode"><button type="button" data-mode="origine" class="actif">Origine</button><button type="button" data-mode="3d">3D</button></div>
+              <span style="font-size:12px; color:var(--text-dim); margin-left:8px;">Exercice</span>
               <select id="gg-annee" style="background:var(--panel-2); border:1px solid var(--line); color:var(--text); font-size:12px; padding:6px 10px; border-radius:7px;">
                 <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option>
               </select>
@@ -1648,6 +1669,7 @@
           <div class="conso-summary" id="gg-kpis"></div>
         </div>
         <div class="graph-grille" id="gg-grille"></div>
+        <div id="gg-3d" style="display:none;"></div>
       </div>
 
       <div class="view" id="view-g-coffre">
@@ -7463,6 +7485,8 @@
         graphLignes({ titre: 'Comparaison avec l\'année précédente', labels: L, series: s9, large: true }), tabMois(s9, euro), true);
     }
 
+    donnees3D = { annee, L, d, parType, cats, cumulee, clients };
+    if (ggMode === '3d') rendre3D();
     const grille = document.getElementById('gg-grille');
     grille.innerHTML = cartes.join('');
     graphes.forEach(([id, gr]) => { gr.brancher(document.getElementById(id).querySelector('.graph-corps')); });
@@ -7475,6 +7499,139 @@
     }));
   }
   document.getElementById('gg-annee').addEventListener('change', chargerGraphiques);
+
+  // ============================================================
+  // GRAPHIQUES 3D : mode « 3D » (CSS 3D, rotation à la souris / au doigt). Le mode « Origine » reste inchangé.
+  // ============================================================
+  let donnees3D = null, ggMode = 'origine', boucle3D = null;
+  try { if (localStorage.getItem('ggMode') === '3d') ggMode = '3d'; } catch (e) {}
+  function appliquerModeGraph() {
+    const est3d = ggMode === '3d';
+    document.getElementById('gg-grille').style.display = est3d ? 'none' : '';
+    document.getElementById('gg-3d').style.display = est3d ? 'block' : 'none';
+    document.querySelectorAll('#gg-mode button').forEach(b => b.classList.toggle('actif', b.dataset.mode === ggMode));
+    if (est3d && donnees3D) rendre3D();
+  }
+  document.getElementById('gg-mode').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]'); if (!b) return;
+    ggMode = b.dataset.mode; try { localStorage.setItem('ggMode', ggMode); } catch (err) {}
+    appliquerModeGraph();
+  });
+  appliquerModeGraph();
+
+  // Construit un pavé 3D (largeur w, profondeur p, hauteur h) dont la base est à la hauteur y0 ; h négatif = vers le bas.
+  function pave3D(w, p, h, y0, couleur, x, z, tip) {
+    const H = Math.max(Math.abs(h), 1.5), base = h < 0 ? -H : 0, bas = y0 + base;
+    const el = document.createElement('div'); el.className = 'g3d-barre'; el.style.transform = `translate3d(${x}px, 0, ${z}px)`;
+    el.dataset.tip = tip;
+    const face = (css, fond, ombre) => `<div style="${css}; background:${fond}; border:1px solid ${couleur}; ${ombre ? 'box-shadow:' + ombre + ';' : ''}"></div>`;
+    const haut = -(bas + H);   // y (CSS) du dessus
+    el.innerHTML = `<div class="g3d-in">
+      ${face(`width:${w}px; height:${H}px; transform:translate3d(${-w / 2}px, ${haut}px, ${p / 2}px)`, `linear-gradient(180deg, ${couleur}cc, ${couleur}55)`, `0 0 14px ${couleur}66`)}
+      ${face(`width:${w}px; height:${H}px; transform:translate3d(${-w / 2}px, ${haut}px, ${-p / 2}px) rotateY(180deg)`, `linear-gradient(180deg, ${couleur}88, ${couleur}33)`)}
+      ${face(`width:${p}px; height:${H}px; transform:translate3d(${w / 2 - p / 2}px, ${haut}px, 0) rotateY(90deg)`, `linear-gradient(180deg, ${couleur}99, ${couleur}40)`)}
+      ${face(`width:${p}px; height:${H}px; transform:translate3d(${-w / 2 - p / 2}px, ${haut}px, 0) rotateY(-90deg)`, `linear-gradient(180deg, ${couleur}99, ${couleur}40)`)}
+      ${face(`width:${w}px; height:${p}px; transform:translate3d(${-w / 2}px, ${haut - p / 2}px, 0) rotateX(90deg)`, `${couleur}f2`, `0 0 22px ${couleur}`)}
+    </div>`;
+    return el;
+  }
+
+  /* cfg : { titre, sous, colonnes:[{label, barres:[{valeur, couleur, texte}], empile:bool}], legende:[{nom,couleur}], largeurBarre, profondeur } */
+  function carte3D(cfg) {
+    const carte = document.createElement('div'); carte.className = 'panel g3d-carte';
+    carte.innerHTML = `<div class="panel-head"><h2>${echapper(cfg.titre)}</h2></div>
+      <div style="font-size:12.5px; color:var(--text-dim); padding:0 18px 12px;">${echapper(cfg.sous)}</div>
+      <div class="g3d-vue"><div class="g3d-monde"></div><div class="g3d-tip"></div>
+        <div class="g3d-leg">${(cfg.legende || []).map(l => `<span><i style="background:${l.couleur}; box-shadow:0 0 8px ${l.couleur};"></i>${echapper(l.nom)}</span>`).join('')}</div>
+        <div class="g3d-aide">Faites glisser pour tourner · double-clic pour recentrer</div></div>`;
+    const vue = carte.querySelector('.g3d-vue'), monde = carte.querySelector('.g3d-monde'), tip = carte.querySelector('.g3d-tip');
+    const nb = cfg.colonnes.length, pas = cfg.pas || 46, W = cfg.largeurBarre || 15, P = cfg.profondeur || 22, HMAX = 230;
+    const totalX = nb * pas;
+    let maxPos = 0, maxNeg = 0;
+    cfg.colonnes.forEach(c => {
+      if (c.empile) { const t = c.barres.reduce((s, b) => s + Math.max(b.valeur, 0), 0); maxPos = Math.max(maxPos, t); }
+      else c.barres.forEach(b => { if (b.valeur >= 0) maxPos = Math.max(maxPos, b.valeur); else maxNeg = Math.max(maxNeg, -b.valeur); });
+    });
+    const echelle = HMAX / Math.max(maxPos + maxNeg * 0.6, 1);
+    // sol
+    const sol = document.createElement('div'); sol.className = 'g3d-sol';
+    const solL = totalX + 80, solP = P * 3 + 90;
+    sol.style.width = solL + 'px'; sol.style.height = solP + 'px';
+    sol.style.transform = `translate3d(${-solL / 2}px, ${-solP / 2}px, 0) rotateX(90deg)`;
+    monde.appendChild(sol);
+    const etiquettes = [];
+    cfg.colonnes.forEach((c, i) => {
+      const cx = -totalX / 2 + pas * (i + 0.5);
+      const nbB = c.empile ? 1 : c.barres.length;
+      let cumulPx = 0;
+      c.barres.forEach((b, j) => {
+        const hPx = b.valeur * echelle;
+        const x = c.empile ? cx : cx + (j - (nbB - 1) / 2) * (W + 3);
+        const y0 = c.empile ? cumulPx : 0;
+        if (b.valeur === 0 || b.valeur == null) return;
+        const el = pave3D(W, P, hPx, y0, b.couleur, x, 0, `<b>${echapper(c.label)}</b><br>${b.texte}`);
+        el.querySelector('.g3d-in').style.animationDelay = (i * 0.045) + 's';
+        monde.appendChild(el);
+        if (c.empile) cumulPx += Math.max(hPx, 0);
+      });
+      const et = document.createElement('div'); et.className = 'g3d-etiq'; et.textContent = c.label; et.dataset.x = cx; monde.appendChild(et); etiquettes.push(et);
+    });
+    // rotation
+    let ax = -24, ay = -28, auto = true, glisse = null;
+    const appliquer = () => {
+      monde.style.transform = `rotateX(${ax}deg) rotateY(${ay}deg)`;
+      etiquettes.forEach(et => { et.style.transform = `translate3d(${et.dataset.x}px, 16px, ${P}px) rotateY(${-ay}deg) rotateX(${-ax}deg) translateX(-50%)`; });
+      const lg = Math.min(1, vue.clientWidth / (totalX + 160)); vue.style.setProperty('--z', lg); monde.style.scale = String(Math.max(lg, 0.45));
+    };
+    appliquer();
+    vue.addEventListener('pointerdown', (e) => { glisse = { x: e.clientX, y: e.clientY, ax, ay }; auto = false; try { vue.setPointerCapture(e.pointerId); } catch (err) {} tip.style.display = 'none'; });
+    vue.addEventListener('pointermove', (e) => {
+      if (glisse) { ay = glisse.ay + (e.clientX - glisse.x) * 0.4; ax = Math.max(-80, Math.min(-2, glisse.ax - (e.clientY - glisse.y) * 0.3)); appliquer(); return; }
+      const cible = e.target.closest('.g3d-barre');
+      if (cible && cible.dataset.tip) {
+        tip.innerHTML = cible.dataset.tip; tip.style.display = 'block';
+        const r = vue.getBoundingClientRect(); tip.style.left = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 6) + 'px'; tip.style.top = Math.max(e.clientY - r.top - 44, 4) + 'px';
+      } else tip.style.display = 'none';
+    });
+    const fin = () => { glisse = null; };
+    vue.addEventListener('pointerup', fin); vue.addEventListener('pointercancel', fin);
+    vue.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+    vue.addEventListener('dblclick', () => { ax = -24; ay = -28; auto = true; appliquer(); });
+    carte._anim = (t) => { if (auto) { ay = -28 + Math.sin(t / 2600) * 16; appliquer(); } };
+    carte._vue = vue;
+    return carte;
+  }
+
+  function rendre3D() {
+    const conteneur = document.getElementById('gg-3d'); if (!donnees3D) return;
+    cancelAnimationFrame(boucle3D);
+    const { annee, L, d, parType, cats, cumulee } = donnees3D;
+    conteneur.innerHTML = '';
+    const euroCourt = (v) => euro(v);
+    const cartes = [];
+    cartes.push(carte3D({ titre: 'Produits et charges, mois par mois', sous: `Exercice ${annee} — en bleu ce qui rentre, en orange ce qui sort (HT).`,
+      legende: [{ nom: 'Produits HT', couleur: GC.bleu }, { nom: 'Charges HT', couleur: GC.orange }],
+      colonnes: L.map((m, i) => ({ label: m, barres: [
+        { valeur: d.produits.ht[i] || 0, couleur: GC.bleu, texte: `Produits : ${euroCourt(d.produits.ht[i] || 0)}` },
+        { valeur: d.charges_totales.ht[i] || 0, couleur: GC.orange, texte: `Charges : ${euroCourt(d.charges_totales.ht[i] || 0)}<br>Résultat : ${euroCourt(d.resultat_mensuel_ht[i] || 0)}` }] })) }));
+    cartes.push(carte3D({ titre: 'Charges par type (tours)', sous: 'Chaque tour empile les salaires, charges fixes, variables et exceptionnelles du mois (HT).',
+      legende: Object.keys(COULEUR_TYPE).map(t => ({ nom: NOM_TYPE[t], couleur: COULEUR_TYPE[t] })), largeurBarre: 24,
+      colonnes: L.map((m, i) => ({ label: m, empile: true, barres: Object.keys(COULEUR_TYPE).map(t => ({ valeur: parType[t][i] || 0, couleur: COULEUR_TYPE[t], texte: `${NOM_TYPE[t]} : ${euroCourt(parType[t][i] || 0)}` })) })) }));
+    const actifs = cumulee.map((v, i) => ({ v, i })).filter(x => x.v != null);
+    if (actifs.length) cartes.push(carte3D({ titre: 'Résultat cumulé depuis janvier', sous: 'Bleu quand vous êtes dans le vert, rouge sous zéro : la colonne grandit ou descend au fil des mois.',
+      legende: [{ nom: 'Positif', couleur: GC.bleu }, { nom: 'Négatif', couleur: '#e5484d' }], largeurBarre: 24,
+      colonnes: actifs.map(x => ({ label: L[x.i], barres: [{ valeur: x.v, couleur: x.v >= 0 ? GC.bleu : '#e5484d', texte: `Cumul : ${euroCourt(x.v)}` }] })) }));
+    if (cats.length) cartes.push(carte3D({ titre: "Où part l'argent", sous: 'Les postes de charges les plus lourds de l\'exercice (HT), du plus gros au plus petit.', pas: 74, largeurBarre: 40, profondeur: 40,
+      legende: Object.keys(COULEUR_TYPE).map(t => ({ nom: NOM_TYPE[t], couleur: COULEUR_TYPE[t] })),
+      colonnes: cats.map(c => ({ label: c.nom.length > 14 ? c.nom.slice(0, 13) + '…' : c.nom, barres: [{ valeur: c.valeur, couleur: c.couleur, texte: `${echapper(c.nom)}<br>${euroCourt(c.valeur)}` }] })) }));
+    cartes.forEach(c => conteneur.appendChild(c));
+    const tourner = (t) => {
+      if (conteneur.offsetParent === null || ggMode !== '3d') return;
+      cartes.forEach(c => c._anim(t));
+      boucle3D = requestAnimationFrame(tourner);
+    };
+    boucle3D = requestAnimationFrame(tourner);
+  }
 
 
   // ============================================================
